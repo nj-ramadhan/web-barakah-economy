@@ -182,7 +182,7 @@ class User(AbstractUser):
 
             active_roles = roles_manager.filter(is_active=True)
             for role in active_roles:
-                if role.accessible_menus and menu_key in role.accessible_menus:
+                if role.accessible_menus and (menu_key in role.accessible_menus or '*' in role.accessible_menus):
                     return True
         except Exception as e:
             import traceback

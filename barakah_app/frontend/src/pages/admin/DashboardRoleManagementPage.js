@@ -50,6 +50,7 @@ const MENU_OPTIONS = [
     { key: 'admin_landing_pages', label: 'Sistem: Manajemen Landing Page & Slot (Admin)' },
     { key: 'services', label: 'Bisnis: Produk Jasa Saya' },
     { key: 'service_approval', label: 'Bisnis: Persetujuan Jasa (Admin)' },
+    { key: 'digital_invitations', label: 'Admin: Undangan Digital & Template Generator' },
 ];
 
 // All profile fields that can be set as required

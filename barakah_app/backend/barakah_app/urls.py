@@ -18,7 +18,8 @@ from barakah_app.seo_views import (
     robots_txt, sitemap_xml, seo_product_detail, 
     seo_campaign_detail, seo_article_detail, 
     seo_course_detail, seo_event_detail, seo_digital_product_detail,
-    seo_forum_detail, seo_activity_detail, seo_seller_profile, seo_shop_profile
+    seo_forum_detail, seo_activity_detail, seo_seller_profile, seo_shop_profile,
+    seo_invitation_detail, seo_invitation_landing,
 )
 from streaming.views import seo_streaming_detail
 from products.views import ProductShareView
@@ -67,6 +68,12 @@ urlpatterns = [
     path('forum/<str:slug>', seo_forum_detail),
     path('kegiatan/<str:id_or_slug>/', seo_activity_detail),
     path('kegiatan/<str:id_or_slug>', seo_activity_detail),
+    path('undangan/', seo_invitation_landing),
+    path('undangan', seo_invitation_landing),
+    path('undangan-digital/', seo_invitation_landing),
+    path('undangan-digital', seo_invitation_landing),
+    path('undangan/<str:unique_code>/<str:slug>/', seo_invitation_detail),
+    path('undangan/<str:unique_code>/<str:slug>', seo_invitation_detail),
 
     path('api/auth/', include('accounts.urls')),
     path('api/profiles/', include('profiles.urls')),
@@ -99,6 +106,7 @@ urlpatterns = [
     path('api/zis/', include('zis.urls')),
     path('api/tracking/', include('tracking.urls')),
     path('api/transactions/', include('transactions.urls')),
+    path('api/invitations/', include('invitations.urls')),
     path('ckeditor/', include('ckeditor_uploader.urls')),
     path('ckeditor/upload/', ckeditor_views.upload, name='ckeditor_upload'),
 

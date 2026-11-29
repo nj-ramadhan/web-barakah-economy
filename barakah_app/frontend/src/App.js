@@ -120,6 +120,11 @@ import PublicLandingPageView from './pages/PublicLandingPageView';
 import DashboardLandingPagesPage from './pages/DashboardLandingPagesPage';
 import DashboardLandingPagesBuilderPage from './pages/DashboardLandingPagesBuilderPage';
 import DashboardAdminLandingPageSettingsPage from './pages/admin/DashboardAdminLandingPageSettingsPage';
+import AdminInvitationsPage from './pages/admin/AdminInvitationsPage';
+import AdminInvitationTemplateStudioPage from './pages/admin/AdminInvitationTemplateStudioPage';
+import AdminInvitationClientEditorPage from './pages/admin/AdminInvitationClientEditorPage';
+import PublicInvitationPage from './pages/PublicInvitationPage';
+import InvitationLandingPage from './pages/InvitationLandingPage';
 
 
 import ForumMainPage from './pages/ForumMainPage';
@@ -367,7 +372,8 @@ const LayoutWrapper = ({ isDesktop }) => {
   const showAgreementModal = agreementUser && 
                              !agreementUser.user_agreement_accepted && 
                              !publicPaths.includes(location.pathname) &&
-                             !location.pathname.startsWith('/widget');
+                             !location.pathname.startsWith('/widget') &&
+                             !location.pathname.startsWith('/undangan');
 
   return (
     <div className="w-full">
@@ -516,6 +522,11 @@ const LayoutWrapper = ({ isDesktop }) => {
         {/* Landing Page Builder Public Route */}
         <Route path="/lp/:slug" element={<PublicLandingPageView />} />
 
+        {/* Digital Invitation Public Routes */}
+        <Route path="/undangan" element={<InvitationLandingPage />} />
+        <Route path="/undangan-digital" element={<InvitationLandingPage />} />
+        <Route path="/undangan/:uniqueCode/:slug" element={<PublicInvitationPage />} />
+
         {/* Catch-all username route for store profile (e.g. /myusername) */}
         <Route path="/:username" element={<ResponsiveLayout isDesktop={isDesktop}><StoreProfilePage /></ResponsiveLayout>} />
 
@@ -544,6 +555,11 @@ const LayoutWrapper = ({ isDesktop }) => {
         <Route path="/dashboard/admin/forum" element={<PrivateRoute><ResponsiveLayout isDesktop={isDesktop}><DashboardAdminForumPage /></ResponsiveLayout></PrivateRoute>} />
         <Route path="/dashboard/admin/roles" element={<PrivateRoute><ResponsiveLayout isDesktop={isDesktop}><DashboardRoleManagementPage /></ResponsiveLayout></PrivateRoute>} />
         <Route path="/dashboard/admin/landing-page-settings" element={<PrivateRoute><ResponsiveLayout isDesktop={isDesktop}><DashboardAdminLandingPageSettingsPage /></ResponsiveLayout></PrivateRoute>} />
+        <Route path="/dashboard/admin/invitations" element={<PrivateRoute><ResponsiveLayout isDesktop={isDesktop}><AdminInvitationsPage /></ResponsiveLayout></PrivateRoute>} />
+        <Route path="/dashboard/admin/invitations/template-studio" element={<PrivateRoute><AdminInvitationTemplateStudioPage /></PrivateRoute>} />
+        <Route path="/dashboard/admin/invitations/template-studio/:id" element={<PrivateRoute><AdminInvitationTemplateStudioPage /></PrivateRoute>} />
+        <Route path="/dashboard/admin/invitations/client/new" element={<PrivateRoute><ResponsiveLayout isDesktop={isDesktop}><AdminInvitationClientEditorPage /></ResponsiveLayout></PrivateRoute>} />
+        <Route path="/dashboard/admin/invitations/client/:id" element={<PrivateRoute><ResponsiveLayout isDesktop={isDesktop}><AdminInvitationClientEditorPage /></ResponsiveLayout></PrivateRoute>} />
         <Route path="/dashboard/admin/live-streaming" element={<PrivateRoute><ResponsiveLayout isDesktop={isDesktop}><DashboardLiveStreamingPage /></ResponsiveLayout></PrivateRoute>} />
         <Route path="/dashboard/admin/kaderisasi" element={<PrivateRoute><ResponsiveLayout isDesktop={isDesktop}><DashboardKaderisasiPage /></ResponsiveLayout></PrivateRoute>} />
         <Route path="/dashboard/admin/campaign-approval" element={<PrivateRoute><ResponsiveLayout isDesktop={isDesktop}><DashboardAdminCampaignApprovalPage /></ResponsiveLayout></PrivateRoute>} />

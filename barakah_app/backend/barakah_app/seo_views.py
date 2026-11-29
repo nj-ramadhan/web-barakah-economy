@@ -425,6 +425,44 @@ def seo_shop_profile(request, identifier):
         'type': 'website'
     })
 
+
+def seo_invitation_detail(request, unique_code, slug):
+    from invitations.models import DigitalInvitation
+    inv = DigitalInvitation.objects.filter(
+        unique_code__iexact=str(unique_code).strip(),
+        slug__iexact=str(slug).strip(),
+        status='published',
+    ).first()
+    if inv:
+        cd = inv.client_data or {}
+        title = inv.title or "Undangan Digital"
+        desc = cd.get('opening_text') or f"Anda diundang ke {title}. Buka undangan digital untuk informasi lengkap acara."
+        img = cd.get('cover_photo') or cd.get('hero_photo') or ''
+        if img and not str(img).startswith('http'):
+            img = request.build_absolute_uri(img)
+    else:
+        title = str(slug).replace('-', ' ').title()
+        desc = "Undangan Digital Barakah Economy."
+        img = ''
+
+    return get_seo_response(request, {
+        'title': title,
+        'description': desc[:160],
+        'image_url': img,
+        'type': 'website'
+    })
+
+
+def seo_invitation_landing(request):
+    from invitations.models import InvitationLandingSetting
+    setting = InvitationLandingSetting.get_settings()
+    return get_seo_response(request, {
+        'title': setting.hero_title or 'Undangan Digital | Barakah Economy',
+        'description': (setting.hero_subtitle or 'Katalog template undangan digital elegan.')[:160],
+        'image_url': '',
+        'type': 'website'
+    })
+
 # --- DISCOVERY ---
 
 def robots_txt(request):

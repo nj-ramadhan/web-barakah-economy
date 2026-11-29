@@ -143,6 +143,7 @@ INSTALLED_APPS = [
     'tracking',
     'streaming',
     'transactions',
+    'invitations',
     'django_cleanup.apps.CleanupConfig',
 ]
 

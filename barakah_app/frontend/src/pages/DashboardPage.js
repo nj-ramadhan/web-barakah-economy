@@ -695,7 +695,9 @@ const DashboardPage = () => {
                 {(() => {
                     const userRes = JSON.parse(localStorage.getItem('user'));
                     const isAdmin = userRes?.username === 'admin' || userRes?.role === 'admin' || userRes?.profile?.role === 'admin' || userProfile?.role === 'admin' || userRes?.is_staff;
-                    const accessibleMenus = userProfile?.accessible_menus || [];
+                    const accessibleMenus = (userProfile?.accessible_menus && userProfile.accessible_menus.length > 0)
+                        ? userProfile.accessible_menus
+                        : (userRes?.accessible_menus || []);
                     const hasAccess = (menuKey) => isAdmin || accessibleMenus.includes(menuKey) || accessibleMenus.includes('*');
 
 
@@ -818,6 +820,15 @@ const DashboardPage = () => {
                                     color: 'emerald',
                                     title: 'Pengaturan Slot Landing Page',
                                     desc: 'Atur harga slot tambahan & pantau landing page seller (Admin)'
+                                },
+                                {
+                                    id: 'digital_invitations',
+                                    access: isAdmin || hasAccess('digital_invitations'),
+                                    to: '/dashboard/admin/invitations',
+                                    icon: 'mark_email_read',
+                                    color: 'amber',
+                                    title: 'Undangan Digital & Template',
+                                    desc: 'Template Generator Drag & Drop dan pembuatan undangan unik untuk klien (Admin)'
                                 }
                             ]
                         },

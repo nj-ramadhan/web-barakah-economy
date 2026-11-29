@@ -1,0 +1,212 @@
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase
+from rest_framework.test import APIClient
+from accounts.models import User, Role
+from .models import InvitationTemplate, DigitalInvitation, InvitationRsvp
+
+
+class DigitalInvitationApiTest(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.admin = User.objects.create_user(
+            username='invadmin',
+            email='invadmin@example.com',
+            password='password123',
+            role='admin',
+            is_staff=True,
+        )
+        self.regular_user = User.objects.create_user(
+            username='guestuser',
+            email='guestuser@example.com',
+            password='password123',
+            role='user',
+        )
+        self.custom_role = Role.objects.create(
+            name='Wedding Designer',
+            code='wedding_designer',
+            accessible_menus=['digital_invitations'],
+            is_active=True,
+        )
+        self.designer = User.objects.create_user(
+            username='designer1',
+            email='designer1@example.com',
+            password='password123',
+            role='user',
+        )
+        self.designer.custom_roles.add(self.custom_role)
+
+    def test_starter_templates_seeded_and_client_invitation_flow(self):
+        # Regular user without permission is forbidden
+        self.client.force_authenticate(user=self.regular_user)
+        res_forbidden = self.client.get('/api/invitations/templates/')
+        self.assertEqual(res_forbidden.status_code, 403)
+
+        # Admin role can access templates
+        self.client.force_authenticate(user=self.admin)
+        res_admin_tpl = self.client.get('/api/invitations/templates/')
+        self.assertEqual(res_admin_tpl.status_code, 200)
+
+        # Wildcard '*' custom role on regular user can also access
+        wildcard_role = Role.objects.create(
+            name='Super Custom',
+            code='super_custom',
+            accessible_menus=['*'],
+            is_active=True,
+        )
+        wildcard_user = User.objects.create_user(
+            username='wildcard1',
+            email='wildcard1@example.com',
+            password='password123',
+            role='user',
+        )
+        wildcard_user.custom_roles.add(wildcard_role)
+        self.client.force_authenticate(user=wildcard_user)
+        self.assertEqual(self.client.get('/api/invitations/templates/').status_code, 200)
+
+        # Designer with custom role digital_invitations can access templates
+        self.client.force_authenticate(user=self.designer)
+        res_tpl = self.client.get('/api/invitations/templates/')
+        self.assertEqual(res_tpl.status_code, 200)
+        self.assertGreaterEqual(len(res_tpl.data), 4)
+        template_id = res_tpl.data[0]['id']
+
+        # Duplicate template
+        res_dup_tpl = self.client.post(f'/api/invitations/templates/{template_id}/duplicate/')
+        self.assertEqual(res_dup_tpl.status_code, 201)
+        self.assertIn('Salinan', res_dup_tpl.data['name'])
+
+        # Upload asset
+        img_file = SimpleUploadedFile('ornament.png', b'\x89PNG\r\n\x1a\n', content_type='image/png')
+        res_asset = self.client.post(
+            '/api/invitations/assets/',
+            {'name': 'Sudut Emas', 'category': 'ornament', 'file': img_file},
+            format='multipart',
+        )
+        self.assertEqual(res_asset.status_code, 201)
+        self.assertIn('/media/invitations/assets/', res_asset.data['file_url'])
+
+        # Create client invitation with auto unique_code and slug
+        res_inv = self.client.post(
+            '/api/invitations/items/',
+            {
+                'template': template_id,
+                'title': 'Pernikahan Andi & Sari',
+                'slug': 'andi-sari',
+                'client_name': 'Andi Pratama',
+                'client_phone': '081234567890',
+                'status': 'published',
+                'client_data': {
+                    'groom_nickname': 'Andi',
+                    'groom_full_name': 'Andi Pratama',
+                    'bride_nickname': 'Sari',
+                    'bride_full_name': 'Sari Rahmawati',
+                },
+            },
+            format='json',
+        )
+        self.assertEqual(res_inv.status_code, 201)
+        inv_id = res_inv.data['id']
+        unique_code = res_inv.data['unique_code']
+        slug = res_inv.data['slug']
+        self.assertTrue(len(unique_code) >= 6)
+        self.assertEqual(slug, 'andi-sari')
+        self.assertEqual(res_inv.data['public_path'], f'/undangan/{unique_code}/{slug}')
+
+        # Second client with SAME slug gets distinct unique_code
+        res_inv2 = self.client.post(
+            '/api/invitations/items/',
+            {
+                'template': template_id,
+                'title': 'Pernikahan Andi & Sari 2',
+                'slug': 'andi-sari',
+                'status': 'published',
+            },
+            format='json',
+        )
+        self.assertEqual(res_inv2.status_code, 201)
+        self.assertNotEqual(res_inv2.data['unique_code'], unique_code)
+
+        # Public retrieval without auth
+        self.client.force_authenticate(user=None)
+        res_pub = self.client.get(f'/api/invitations/public/{unique_code}/{slug}/')
+        self.assertEqual(res_pub.status_code, 200)
+        self.assertEqual(res_pub.data['title'], 'Pernikahan Andi & Sari')
+        self.assertIn('sections', res_pub.data['effective_design'])
+
+        # SEO OG view check
+        res_seo = self.client.get(f'/undangan/{unique_code}/{slug}/')
+        self.assertEqual(res_seo.status_code, 200)
+        self.assertIn(b'Pernikahan Andi &amp; Sari', res_seo.content)
+
+        # Public RSVP submission
+        res_rsvp = self.client.post(
+            f'/api/invitations/public/{unique_code}/{slug}/rsvp/',
+            {
+                'guest_name': 'Budi Santoso',
+                'attendance': 'hadir',
+                'guest_count': 2,
+                'message': 'Selamat menempuh hidup baru!',
+            },
+            format='json',
+        )
+        self.assertEqual(res_rsvp.status_code, 201)
+        rsvp_id = res_rsvp.data['id']
+        self.assertEqual(InvitationRsvp.objects.count(), 1)
+
+        # Designer can hide RSVP
+        self.client.force_authenticate(user=self.designer)
+        res_hide = self.client.patch(
+            f'/api/invitations/items/{inv_id}/rsvps/{rsvp_id}/',
+            {'is_visible': False},
+            format='json',
+        )
+        self.assertEqual(res_hide.status_code, 200)
+        self.assertFalse(res_hide.data['is_visible'])
+
+        # Hidden RSVP no longer shown publicly
+        self.client.force_authenticate(user=None)
+        res_pub2 = self.client.get(f'/api/invitations/public/{unique_code}/{slug}/')
+        self.assertEqual(len(res_pub2.data['rsvps']), 0)
+
+    def test_landing_page_and_referral_whatsapp_resolution(self):
+        # Admin configures default WhatsApp number
+        self.client.force_authenticate(user=self.admin)
+        res_set = self.client.put(
+            '/api/invitations/landing-settings/',
+            {'default_whatsapp': '081111222333', 'default_pic_name': 'CS Pusat'},
+            format='json',
+        )
+        self.assertEqual(res_set.status_code, 200)
+        self.assertEqual(res_set.data['default_whatsapp'], '6281111222333')
+
+        # Designer (role with digital_invitations) registers a referrer PIC
+        self.client.force_authenticate(user=self.designer)
+        res_ref = self.client.post(
+            '/api/invitations/referrers/',
+            {
+                'user': self.designer.id,
+                'ref_code': 'tim-galang',
+                'display_name': 'Galang Studio',
+                'whatsapp_number': '085566778899',
+                'role_title': 'Lead Designer',
+                'is_active': True,
+            },
+            format='json',
+        )
+        self.assertEqual(res_ref.status_code, 201)
+        self.assertEqual(res_ref.data['whatsapp_number'], '6285566778899')
+
+        # Public landing WITHOUT ref uses default WA
+        self.client.force_authenticate(user=None)
+        res_no_ref = self.client.get('/api/invitations/landing/')
+        self.assertEqual(res_no_ref.status_code, 200)
+        self.assertEqual(res_no_ref.data['active_contact']['source'], 'default')
+        self.assertEqual(res_no_ref.data['active_contact']['whatsapp_number'], '6281111222333')
+        self.assertGreaterEqual(len(res_no_ref.data['templates']), 4)
+
+        # Public landing WITH ?ref=tim-galang uses referrer WA
+        res_with_ref = self.client.get('/api/invitations/landing/?ref=tim-galang')
+        self.assertEqual(res_with_ref.status_code, 200)
+        self.assertEqual(res_with_ref.data['active_contact']['source'], 'referral')
+        self.assertEqual(res_with_ref.data['active_contact']['whatsapp_number'], '6285566778899')
+        self.assertEqual(res_with_ref.data['active_contact']['pic_name'], 'Galang Studio')

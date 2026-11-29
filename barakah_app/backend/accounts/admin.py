@@ -41,6 +41,7 @@ MENU_CHOICES = [
     ('admin_landing_pages', 'Sistem: Manajemen Landing Page & Slot (Admin)'),
     ('services', 'Bisnis: Produk Jasa Saya'),
     ('service_approval', 'Bisnis: Persetujuan Jasa (Admin)'),
+    ('digital_invitations', 'Admin: Undangan Digital & Template Generator'),
 ]
 
 class RoleForm(forms.ModelForm):
