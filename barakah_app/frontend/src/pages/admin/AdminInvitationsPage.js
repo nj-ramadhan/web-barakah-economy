@@ -26,6 +26,7 @@ import {
     uploadInvitationMedia,
 } from '../../services/invitationApi';
 import { getMediaUrl } from '../../utils/mediaUtils';
+import { buildGuestInvitationUrl } from '../../components/invitations/invitationDefaults';
 
 const AdminInvitationsPage = () => {
     const navigate = useNavigate();
@@ -47,6 +48,7 @@ const AdminInvitationsPage = () => {
     // Guest Link Generator modal
     const [shareModalInv, setShareModalInv] = useState(null);
     const [guestInput, setGuestInput] = useState('Bapak Ahmad & Ibu');
+    const [guestLinkFormat, setGuestLinkFormat] = useState('query'); // 'query' | 'amp' | 'path'
     const [copiedLink, setCopiedLink] = useState(false);
 
     // RSVP modal
@@ -217,9 +219,13 @@ const AdminInvitationsPage = () => {
     };
 
     const buildGuestLink = (inv, guest) => {
-        const base = `${window.location.origin}/undangan/${inv.unique_code}/${inv.slug}`;
-        if (!guest || !guest.trim()) return base;
-        return `${base}?to=${encodeURIComponent(guest.trim())}`;
+        return buildGuestInvitationUrl(
+            window.location.origin,
+            inv.unique_code,
+            inv.slug,
+            guest,
+            guestLinkFormat
+        );
     };
 
     const handleSaveLandingSetting = async (e) => {
@@ -1199,11 +1205,36 @@ const AdminInvitationsPage = () => {
                         </div>
                         <div>
                             <p className="text-slate-500 mb-1">Undangan: <strong className="text-slate-800">{shareModalInv.title}</strong></p>
-                            <label className="block font-bold mb-1 mt-3">Nama Tamu Undangan</label>
+
+                            <label className="block font-bold mb-1 mt-3">Pilih Format Link Tamu</label>
+                            <div className="grid grid-cols-3 gap-1.5 mb-3">
+                                {[
+                                    { key: 'query', label: 'Format ?to=' },
+                                    { key: 'amp', label: 'Format & (Slug)' },
+                                    { key: 'path', label: 'Format / (Path)' },
+                                ].map((fmt) => (
+                                    <button
+                                        key={fmt.key}
+                                        type="button"
+                                        onClick={() => {
+                                            setGuestLinkFormat(fmt.key);
+                                            setCopiedLink(false);
+                                        }}
+                                        className={`py-1.5 px-2 rounded-lg border font-bold text-[11px] ${guestLinkFormat === fmt.key ? 'bg-emerald-50 border-emerald-600 text-emerald-800' : 'border-slate-200 text-slate-600'}`}
+                                    >
+                                        {fmt.label}
+                                    </button>
+                                ))}
+                            </div>
+
+                            <label className="block font-bold mb-1">Nama Tamu Undangan</label>
                             <input
                                 type="text"
                                 value={guestInput}
-                                onChange={(e) => setGuestInput(e.target.value)}
+                                onChange={(e) => {
+                                    setGuestInput(e.target.value);
+                                    setCopiedLink(false);
+                                }}
                                 placeholder="Misal: Bapak H. Ahmad & Keluarga"
                                 className="w-full px-3 py-2 border rounded-xl"
                             />
@@ -1232,6 +1263,37 @@ const AdminInvitationsPage = () => {
                             >
                                 <span className="material-icons text-sm">chat</span> Kirim WA
                             </a>
+                        </div>
+
+                        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
+                            <div className="font-bold text-amber-950">Portal Kirim Tamu Mandiri (untuk Klien)</div>
+                            <p className="text-[11px] text-amber-900">
+                                Bagikan link ini ke klien agar klien bisa mengetik/menempel banyak nama tamu sendiri sekaligus:
+                            </p>
+                            <div className="font-mono text-[10px] bg-white p-2 rounded-lg border border-amber-200 break-all">
+                                {`${window.location.origin}/kirim-undangan/${shareModalInv.unique_code}/${shareModalInv.slug}`}
+                            </div>
+                            <div className="flex gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const portalUrl = `${window.location.origin}/kirim-undangan/${shareModalInv.unique_code}/${shareModalInv.slug}`;
+                                        navigator.clipboard?.writeText(portalUrl);
+                                        alert(`Link portal kirim tamu disalin:\n${portalUrl}`);
+                                    }}
+                                    className="flex-1 py-1.5 rounded-lg bg-amber-600 text-white font-bold"
+                                >
+                                    Salin Link Portal Klien
+                                </button>
+                                <a
+                                    href={`/kirim-undangan/${shareModalInv.unique_code}/${shareModalInv.slug}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 font-bold"
+                                >
+                                    Buka
+                                </a>
+                            </div>
                         </div>
                     </div>
                 </div>

@@ -125,6 +125,7 @@ import AdminInvitationTemplateStudioPage from './pages/admin/AdminInvitationTemp
 import AdminInvitationClientEditorPage from './pages/admin/AdminInvitationClientEditorPage';
 import PublicInvitationPage from './pages/PublicInvitationPage';
 import InvitationLandingPage from './pages/InvitationLandingPage';
+import ClientInvitationSharePage from './pages/ClientInvitationSharePage';
 
 
 import ForumMainPage from './pages/ForumMainPage';
@@ -373,7 +374,8 @@ const LayoutWrapper = ({ isDesktop }) => {
                              !agreementUser.user_agreement_accepted && 
                              !publicPaths.includes(location.pathname) &&
                              !location.pathname.startsWith('/widget') &&
-                             !location.pathname.startsWith('/undangan');
+                             !location.pathname.startsWith('/undangan') &&
+                             !location.pathname.startsWith('/kirim-undangan');
 
   return (
     <div className="w-full">
@@ -525,6 +527,8 @@ const LayoutWrapper = ({ isDesktop }) => {
         {/* Digital Invitation Public Routes */}
         <Route path="/undangan" element={<InvitationLandingPage />} />
         <Route path="/undangan-digital" element={<InvitationLandingPage />} />
+        <Route path="/kirim-undangan/:uniqueCode/:slug" element={<ClientInvitationSharePage />} />
+        <Route path="/undangan/:uniqueCode/:slug/:guestSlug" element={<PublicInvitationPage />} />
         <Route path="/undangan/:uniqueCode/:slug" element={<PublicInvitationPage />} />
 
         {/* Catch-all username route for store profile (e.g. /myusername) */}

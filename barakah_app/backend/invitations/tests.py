@@ -126,12 +126,16 @@ class DigitalInvitationApiTest(TestCase):
         self.assertEqual(res_inv2.status_code, 201)
         self.assertNotEqual(res_inv2.data['unique_code'], unique_code)
 
-        # Public retrieval without auth
+        # Public retrieval without auth (including &guest suffix after slug)
         self.client.force_authenticate(user=None)
         res_pub = self.client.get(f'/api/invitations/public/{unique_code}/{slug}/')
         self.assertEqual(res_pub.status_code, 200)
         self.assertEqual(res_pub.data['title'], 'Pernikahan Andi & Sari')
         self.assertIn('sections', res_pub.data['effective_design'])
+
+        res_pub_amp = self.client.get(f'/api/invitations/public/{unique_code}/{slug}&Budi-Santoso/')
+        self.assertEqual(res_pub_amp.status_code, 200)
+        self.assertEqual(res_pub_amp.data['title'], 'Pernikahan Andi & Sari')
 
         # SEO OG view check
         res_seo = self.client.get(f'/undangan/{unique_code}/{slug}/')

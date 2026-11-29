@@ -217,9 +217,10 @@ class PublicInvitationDetailView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request, unique_code, slug):
+        clean_slug = str(slug or '').split('&', 1)[0].strip()
         inv = DigitalInvitation.objects.select_related('template').filter(
             unique_code__iexact=unique_code.strip(),
-            slug__iexact=slug.strip(),
+            slug__iexact=clean_slug,
         ).first()
         if not inv:
             return Response({'detail': 'Undangan tidak ditemukan.'}, status=status.HTTP_404_NOT_FOUND)
@@ -255,20 +256,22 @@ class PublicInvitationRsvpView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request, unique_code, slug):
+        clean_slug = str(slug or '').split('&', 1)[0].strip()
         inv = get_object_or_404(
             DigitalInvitation,
             unique_code__iexact=unique_code.strip(),
-            slug__iexact=slug.strip(),
+            slug__iexact=clean_slug,
             status='published',
         )
         qs = inv.rsvps.filter(is_visible=True)[:100]
         return Response(InvitationRsvpSerializer(qs, many=True).data)
 
     def post(self, request, unique_code, slug):
+        clean_slug = str(slug or '').split('&', 1)[0].strip()
         inv = get_object_or_404(
             DigitalInvitation,
             unique_code__iexact=unique_code.strip(),
-            slug__iexact=slug.strip(),
+            slug__iexact=clean_slug,
             status='published',
         )
         serializer = InvitationRsvpSerializer(data=request.data)

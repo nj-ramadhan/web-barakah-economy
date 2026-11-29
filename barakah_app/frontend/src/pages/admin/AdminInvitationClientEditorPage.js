@@ -247,14 +247,24 @@ const AdminInvitationClientEditorPage = () => {
                                     /undangan/{meta.unique_code || '...'}/{meta.slug || '...'}
                                 </span>
                                 {isEdit && (
-                                    <a
-                                        href={`/undangan/${meta.unique_code}/${meta.slug}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-emerald-700 font-semibold hover:underline flex items-center gap-0.5"
-                                    >
-                                        Buka Live <span className="material-icons text-xs">open_in_new</span>
-                                    </a>
+                                    <>
+                                        <a
+                                            href={`/undangan/${meta.unique_code}/${meta.slug}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="text-emerald-700 font-semibold hover:underline flex items-center gap-0.5"
+                                        >
+                                            Buka Live <span className="material-icons text-xs">open_in_new</span>
+                                        </a>
+                                        <a
+                                            href={`/kirim-undangan/${meta.unique_code}/${meta.slug}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="text-amber-700 font-semibold hover:underline flex items-center gap-0.5"
+                                        >
+                                            Portal Kirim Tamu <span className="material-icons text-xs">send</span>
+                                        </a>
+                                    </>
                                 )}
                             </div>
                         </div>

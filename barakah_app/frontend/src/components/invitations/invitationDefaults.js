@@ -339,3 +339,86 @@ export const createDefaultLayer = (type = 'text', extra = {}) => {
         },
     };
 };
+
+const safeDecode = (str) => {
+    try {
+        return decodeURIComponent(str);
+    } catch {
+        return str;
+    }
+};
+
+const normalizeGuestDisplay = (raw, treatHyphenAsSpace = false) => {
+    if (!raw) return '';
+    let out = safeDecode(String(raw)).replace(/\+/g, ' ').replace(/_/g, ' ').trim();
+    if (treatHyphenAsSpace && !out.includes(' ') && out.includes('-')) {
+        out = out.replace(/-/g, ' ');
+    }
+    return out.replace(/\s+/g, ' ').trim();
+};
+
+/**
+ * Parse slug and guest name from flexible invitation URL formats:
+ * - /undangan/CODE/slug?to=Bapak+Ahmad+%26+Ibu
+ * - /undangan/CODE/slug?to=Bapak Ahmad & Keluarga  (unencoded &)
+ * - /undangan/CODE/slug&Bapak-Ahmad-dan-Ibu
+ * - /undangan/CODE/slug&Bapak Ahmad & Ibu
+ * - /undangan/CODE/slug/Bapak-Ahmad-dan-Ibu
+ * - /undangan/CODE/slug?Bapak+Ahmad
+ */
+export const parseInvitationSlugAndGuest = (rawSlug = '', guestSlugParam = '', rawSearch = '') => {
+    const slugStr = String(rawSlug || '');
+    const ampIdx = slugStr.indexOf('&');
+    const cleanSlug = ampIdx >= 0 ? slugStr.slice(0, ampIdx) : slugStr;
+    const afterAmpInSlug = ampIdx >= 0 ? slugStr.slice(ampIdx + 1) : '';
+
+    // 1. Check query string (?to=..., ?kepada=..., ?guest=..., or bare ?Nama)
+    const searchBody = String(rawSearch || '').replace(/^\?/, '');
+    if (searchBody) {
+        const keyMatch = searchBody.match(/(?:^|&)(?:to|kepada|guest|u)=/i);
+        if (keyMatch) {
+            const startPos = keyMatch.index + keyMatch[0].length;
+            let val = searchBody.slice(startPos);
+            // Only cut off at known tracking/system parameters so unencoded "& Keluarga" stays intact
+            const knownParamCut = val.search(/&(?:fbclid|gclid|utm_[a-z_]+|preview|share|ref)=/i);
+            if (knownParamCut >= 0) {
+                val = val.slice(0, knownParamCut);
+            }
+            const parsed = normalizeGuestDisplay(val, !val.includes(' ') && !val.includes('+') && !val.includes('%20'));
+            if (parsed) return { cleanSlug, guestName: parsed };
+        } else if (!searchBody.includes('=')) {
+            const parsed = normalizeGuestDisplay(searchBody, true);
+            if (parsed) return { cleanSlug, guestName: parsed };
+        }
+    }
+
+    // 2. Check & suffix directly after slug (/undangan/CODE/slug&Nama_Tamu)
+    if (afterAmpInSlug) {
+        const stripped = afterAmpInSlug.replace(/^(?:to|kepada|guest|u)=/i, '');
+        const parsed = normalizeGuestDisplay(stripped, true);
+        if (parsed) return { cleanSlug, guestName: parsed };
+    }
+
+    // 3. Check 4th path segment (/undangan/CODE/slug/Nama-Tamu)
+    if (guestSlugParam) {
+        const parsed = normalizeGuestDisplay(guestSlugParam, true);
+        if (parsed) return { cleanSlug, guestName: parsed };
+    }
+
+    return { cleanSlug, guestName: 'Tamu Undangan' };
+};
+
+export const buildGuestInvitationUrl = (origin, uniqueCode, cleanSlug, guestName = '', format = 'query') => {
+    const base = `${origin}/undangan/${uniqueCode}/${cleanSlug}`;
+    const trimmed = String(guestName || '').trim();
+    if (!trimmed) return base;
+    if (format === 'amp') {
+        const formatted = trimmed.replace(/\s+/g, '-');
+        return `${base}&${encodeURIComponent(formatted).replace(/%26/g, '&').replace(/%20/g, '-')}`;
+    }
+    if (format === 'path') {
+        const formatted = trimmed.replace(/\s+/g, '-');
+        return `${base}/${encodeURIComponent(formatted).replace(/%26/g, '&')}`;
+    }
+    return `${base}?to=${encodeURIComponent(trimmed)}`;
+};

@@ -74,6 +74,8 @@ urlpatterns = [
     path('undangan-digital', seo_invitation_landing),
     path('undangan/<str:unique_code>/<str:slug>/', seo_invitation_detail),
     path('undangan/<str:unique_code>/<str:slug>', seo_invitation_detail),
+    path('undangan/<str:unique_code>/<str:slug>/<str:guest_slug>/', seo_invitation_detail),
+    path('undangan/<str:unique_code>/<str:slug>/<str:guest_slug>', seo_invitation_detail),
 
     path('api/auth/', include('accounts.urls')),
     path('api/profiles/', include('profiles.urls')),

@@ -426,11 +426,12 @@ def seo_shop_profile(request, identifier):
     })
 
 
-def seo_invitation_detail(request, unique_code, slug):
+def seo_invitation_detail(request, unique_code, slug, guest_slug=None):
     from invitations.models import DigitalInvitation
+    clean_slug = str(slug or '').split('&', 1)[0].strip()
     inv = DigitalInvitation.objects.filter(
         unique_code__iexact=str(unique_code).strip(),
-        slug__iexact=str(slug).strip(),
+        slug__iexact=clean_slug,
         status='published',
     ).first()
     if inv:

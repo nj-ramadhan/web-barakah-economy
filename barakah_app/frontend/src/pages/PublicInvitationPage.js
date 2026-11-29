@@ -1,15 +1,20 @@
-import React, { useState, useEffect } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useParams, useLocation } from 'react-router-dom';
 import { Helmet } from 'react-helmet';
 import InvitationCanvasRenderer from '../components/invitations/InvitationCanvasRenderer';
 import InvitationAudioPlayer from '../components/invitations/InvitationAudioPlayer';
+import { parseInvitationSlugAndGuest } from '../components/invitations/invitationDefaults';
 import { getPublicInvitation, submitPublicRsvp } from '../services/invitationApi';
 import { getMediaUrl } from '../utils/mediaUtils';
 
 const PublicInvitationPage = () => {
-    const { uniqueCode, slug } = useParams();
-    const [searchParams] = useSearchParams();
-    const guestName = searchParams.get('to') || searchParams.get('kepada') || 'Tamu Undangan';
+    const { uniqueCode, slug, guestSlug } = useParams();
+    const location = useLocation();
+
+    const { cleanSlug, guestName } = useMemo(
+        () => parseInvitationSlugAndGuest(slug, guestSlug, location.search),
+        [slug, guestSlug, location.search]
+    );
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -23,7 +28,7 @@ const PublicInvitationPage = () => {
             setLoading(true);
             setError('');
             try {
-                const res = await getPublicInvitation(uniqueCode, slug);
+                const res = await getPublicInvitation(uniqueCode, cleanSlug);
                 setInvitation(res.data);
                 setRsvps(res.data.rsvps || []);
             } catch (err) {
@@ -33,7 +38,7 @@ const PublicInvitationPage = () => {
             }
         };
         load();
-    }, [uniqueCode, slug]);
+    }, [uniqueCode, cleanSlug]);
 
     const musicCfg = invitation?.effective_design?.music || {};
     const musicUrl =
@@ -52,7 +57,7 @@ const PublicInvitationPage = () => {
     };
 
     const handleSubmitRsvp = async (form) => {
-        const res = await submitPublicRsvp(uniqueCode, slug, form);
+        const res = await submitPublicRsvp(uniqueCode, cleanSlug, form);
         setRsvps((prev) => [res.data, ...prev]);
         return res.data;
     };
