@@ -196,8 +196,23 @@ class DigitalInvitationApiTest(TestCase):
         self.assertEqual(res_search.status_code, 200)
         self.assertTrue(any(u['username'] == 'designer1' for u in res_search.data))
 
-        # Designer (role with digital_invitations) registers a referrer PIC
+        # Non-admin role cannot register referrers; Full Admin registers a referrer PIC
         self.client.force_authenticate(user=self.designer)
+        res_ref_forbidden = self.client.post(
+            '/api/invitations/referrers/',
+            {
+                'user': self.designer.id,
+                'ref_code': 'tim-galang',
+                'display_name': 'Galang Studio',
+                'whatsapp_number': '085566778899',
+                'role_title': 'Lead Designer',
+                'is_active': True,
+            },
+            format='json',
+        )
+        self.assertEqual(res_ref_forbidden.status_code, 403)
+
+        self.client.force_authenticate(user=self.admin)
         res_ref = self.client.post(
             '/api/invitations/referrers/',
             {
