@@ -58,6 +58,7 @@ class ModulePaymentSetting(models.Model):
         ('store', 'Produk Toko / Store (E-Commerce)'),
         ('landing_page', 'Landing Page Builder'),
         ('service', 'Jasa & Layanan'),
+        ('invitation', 'Undangan Digital'),
     ]
     PAYMENT_MODE_CHOICES = [
         ('default', 'Gunakan Pengaturan Global'),
@@ -103,6 +104,7 @@ class ModulePaymentSetting(models.Model):
             ('store', 'Produk Toko / Store (E-Commerce)'),
             ('landing_page', 'Landing Page Builder'),
             ('service', 'Jasa & Layanan'),
+            ('invitation', 'Undangan Digital'),
         ]
         created_or_found = []
         for code, title in default_modules:

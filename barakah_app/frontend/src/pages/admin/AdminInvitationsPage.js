@@ -23,15 +23,43 @@ import {
     updateInvitationReferrer,
     deleteInvitationReferrer,
     getInvitationEligibleUsers,
+    getInvitationAccessInfo,
+    getInvitationOrders,
+    getInvitationOrdersSummary,
+    assignInvitationOrderPic,
+    updateInvitationOrderStatus,
+    deleteInvitationOrder,
     uploadInvitationMedia,
 } from '../../services/invitationApi';
 import { getMediaUrl } from '../../utils/mediaUtils';
 import { buildGuestInvitationUrl } from '../../components/invitations/invitationDefaults';
 
+const FULFILLMENT_LABELS = {
+    new: { text: 'Baru / Perlu Follow Up', cls: 'bg-amber-100 text-amber-900' },
+    followed_up: { text: 'Sudah Di-Follow Up', cls: 'bg-sky-100 text-sky-900' },
+    in_progress: { text: 'Sedang Dikerjakan', cls: 'bg-indigo-100 text-indigo-900' },
+    completed: { text: 'Selesai / Terbit', cls: 'bg-emerald-100 text-emerald-900' },
+    cancelled: { text: 'Dibatalkan', cls: 'bg-slate-200 text-slate-600' },
+};
+
 const AdminInvitationsPage = () => {
     const navigate = useNavigate();
-    const [activeTab, setActiveTab] = useState('clients'); // 'clients' | 'templates' | 'assets'
+    const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'clients' | 'templates' | 'assets' | 'landing'
     const [loading, setLoading] = useState(true);
+    const [accessInfo, setAccessInfo] = useState({ is_full_admin: false, my_referrers: [] });
+
+    // Orders state
+    const [orders, setOrders] = useState([]);
+    const [orderSummary, setOrderSummary] = useState({ total: 0, paid: 0, pending_payment: 0, unclaimed: 0, need_followup: 0, completed: 0 });
+    const [orderSearchQ, setOrderSearchQ] = useState('');
+    const [orderPaymentFilter, setOrderPaymentFilter] = useState('all');
+    const [orderFulfillmentFilter, setOrderFulfillmentFilter] = useState('all');
+    const [orderClaimFilter, setOrderClaimFilter] = useState('all');
+    const [assigningOrder, setAssigningOrder] = useState(null);
+    const [assignPicId, setAssignPicId] = useState('');
+    const [assignNote, setAssignNote] = useState('');
+    const [savingAssign, setSavingAssign] = useState(false);
+    const [proofPreviewUrl, setProofPreviewUrl] = useState('');
 
     // Clients state
     const [invitations, setInvitations] = useState([]);
@@ -94,19 +122,32 @@ const AdminInvitationsPage = () => {
         setLoading(true);
         setForbidden(false);
         try {
-            const [invRes, tplRes, astRes, landRes, refRes, usrRes] = await Promise.all([
+            const accessRes = await getInvitationAccessInfo();
+            const acc = accessRes.data || { is_full_admin: false, my_referrers: [] };
+            setAccessInfo(acc);
+
+            const [invRes, tplRes, astRes, landRes, refRes, ordRes, sumRes, usrRes] = await Promise.all([
                 getDigitalInvitations({ status: statusFilter, q: searchQ }),
                 getInvitationTemplates(),
                 getInvitationAssets('all'),
                 getInvitationLandingSettings(),
                 getInvitationReferrers(),
-                getInvitationEligibleUsers(),
+                getInvitationOrders({
+                    payment_status: orderPaymentFilter,
+                    fulfillment_status: orderFulfillmentFilter,
+                    claim: orderClaimFilter,
+                    q: orderSearchQ,
+                }),
+                getInvitationOrdersSummary(),
+                acc.is_full_admin ? getInvitationEligibleUsers().catch(() => ({ data: [] })) : Promise.resolve({ data: [] }),
             ]);
             setInvitations(invRes.data?.results || invRes.data || []);
             setTemplates(tplRes.data?.results || tplRes.data || []);
             setAssets(astRes.data?.results || astRes.data || []);
             if (landRes.data) setLandingSetting(landRes.data);
             setReferrers(refRes.data?.results || refRes.data || []);
+            setOrders(ordRes.data?.results || ordRes.data || []);
+            if (sumRes.data) setOrderSummary(sumRes.data);
             setEligibleUsers(usrRes.data || []);
         } catch (err) {
             if (err?.response?.status === 403) {
@@ -117,7 +158,47 @@ const AdminInvitationsPage = () => {
         } finally {
             setLoading(false);
         }
-    }, [statusFilter, searchQ]);
+    }, [statusFilter, searchQ, orderPaymentFilter, orderFulfillmentFilter, orderClaimFilter, orderSearchQ]);
+
+    const openAssignModal = (ord) => {
+        setAssigningOrder(ord);
+        setAssignPicId(ord.assigned_pic ? String(ord.assigned_pic) : '');
+        setAssignNote(ord.claim_note || '');
+    };
+
+    const handleAssignOrderSubmit = async (e) => {
+        e.preventDefault();
+        if (!assigningOrder) return;
+        setSavingAssign(true);
+        try {
+            await assignInvitationOrderPic(assigningOrder.id, assignPicId || null, assignNote);
+            setAssigningOrder(null);
+            loadAll();
+        } catch (err) {
+            alert(err?.response?.data?.detail || 'Gagal mengirim hak klaim / menugaskan PIC.');
+        } finally {
+            setSavingAssign(false);
+        }
+    };
+
+    const handleOrderStatusChange = async (ord, updates) => {
+        try {
+            await updateInvitationOrderStatus(ord.id, updates);
+            loadAll();
+        } catch (err) {
+            alert(err?.response?.data?.detail || 'Gagal memperbarui status pesanan.');
+        }
+    };
+
+    const handleDeleteOrder = async (ord) => {
+        if (!window.confirm(`Hapus pesanan ${ord.order_number} (${ord.customer_name})?`)) return;
+        try {
+            await deleteInvitationOrder(ord.id);
+            loadAll();
+        } catch {
+            alert('Gagal menghapus pesanan.');
+        }
+    };
 
     useEffect(() => {
         const user = JSON.parse(localStorage.getItem('user'));
@@ -243,7 +324,7 @@ const AdminInvitationsPage = () => {
     };
 
     useEffect(() => {
-        if (activeTab !== 'landing') return;
+        if (activeTab !== 'landing' || !accessInfo.is_full_admin) return;
         const timer = setTimeout(async () => {
             setSearchingUsers(true);
             try {
@@ -404,35 +485,93 @@ const AdminInvitationsPage = () => {
                     </div>
                 </div>
 
+                {/* Access Scope / Referral Info Banner */}
+                <div className={`rounded-2xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
+                    accessInfo.is_full_admin
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                        : 'bg-amber-50 border-amber-200 text-amber-950'
+                }`}>
+                    <div className="flex items-start gap-2.5">
+                        <span className="material-icons text-lg mt-0.5">
+                            {accessInfo.is_full_admin ? 'verified_user' : 'badge'}
+                        </span>
+                        <div>
+                            <div className="font-extrabold">
+                                {accessInfo.is_full_admin
+                                    ? 'Mode Admin Utama — Akses Penuh Semua Pesanan & Pembagian Hak Klaim Referral'
+                                    : 'Mode PIC / Referral — Hanya Menampilkan Pesanan & Klien Hak Klaim Anda'}
+                            </div>
+                            <p className="text-[11px] opacity-80 mt-0.5">
+                                {accessInfo.is_full_admin
+                                    ? 'Anda dapat melihat seluruh pesanan masuk dari web, mem-follow up pemesan, dan mengirim hak klaim/tugas pengerjaan ke PIC referral.'
+                                    : 'Anda dapat mem-follow up & memproses pesanan yang masuk lewat link referral Anda atau pesanan yang hak klaimnya dikirimkan oleh Admin.'}
+                            </p>
+                        </div>
+                    </div>
+                    {!accessInfo.is_full_admin && accessInfo.my_referrers?.[0] && (
+                        <div className="flex items-center gap-2 shrink-0 bg-white px-3 py-2 rounded-xl border border-amber-200">
+                            <span className="font-mono text-[11px] text-amber-900">
+                                ?ref={accessInfo.my_referrers[0].ref_code}
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const link = `${window.location.origin}/undangan?ref=${accessInfo.my_referrers[0].ref_code}`;
+                                    navigator.clipboard?.writeText(link);
+                                    alert(`Link referral Anda disalin:\n${link}`);
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-[10px]"
+                            >
+                                Salin Link Referral Saya
+                            </button>
+                        </div>
+                    )}
+                </div>
+
                 {/* Stats Summary */}
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-                        <p className="text-[11px] font-bold text-slate-500 uppercase">Total Undangan Klien</p>
-                        <p className="text-2xl font-extrabold text-emerald-800 mt-1">{invitations.length}</p>
+                        <p className="text-[11px] font-bold text-slate-500 uppercase">Pesanan Masuk</p>
+                        <p className="text-2xl font-extrabold text-emerald-800 mt-1">{orderSummary.total || orders.length}</p>
+                        <p className="text-[10px] text-emerald-700 font-semibold mt-0.5">{orderSummary.paid || 0} Lunas • {orderSummary.pending_payment || 0} Pending</p>
+                    </div>
+                    <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                        <p className="text-[11px] font-bold text-slate-500 uppercase">
+                            {accessInfo.is_full_admin ? 'Belum Diklaim PIC' : 'Perlu Follow Up'}
+                        </p>
+                        <p className="text-2xl font-extrabold text-amber-700 mt-1">
+                            {accessInfo.is_full_admin ? (orderSummary.unclaimed || 0) : (orderSummary.need_followup || 0)}
+                        </p>
+                        <p className="text-[10px] text-slate-500 mt-0.5">
+                            {accessInfo.is_full_admin ? `${orderSummary.need_followup || 0} Perlu Follow Up` : `${orderSummary.completed || 0} Selesai`}
+                        </p>
+                    </div>
+                    <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+                        <p className="text-[11px] font-bold text-slate-500 uppercase">Undangan Klien</p>
+                        <p className="text-2xl font-extrabold text-slate-900 mt-1">{invitations.length}</p>
+                        <p className="text-[10px] text-slate-500 mt-0.5">Tersedia di workspace Anda</p>
                     </div>
                     <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
                         <p className="text-[11px] font-bold text-slate-500 uppercase">Master Template</p>
-                        <p className="text-2xl font-extrabold text-amber-700 mt-1">{templates.length}</p>
-                    </div>
-                    <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-                        <p className="text-[11px] font-bold text-slate-500 uppercase">Aset &amp; Musik Tersimpan</p>
-                        <p className="text-2xl font-extrabold text-slate-800 mt-1">{assets.length}</p>
+                        <p className="text-2xl font-extrabold text-indigo-700 mt-1">{templates.length}</p>
+                        <p className="text-[10px] text-slate-500 mt-0.5">{assets.length} Aset &amp; Audio</p>
                     </div>
                 </div>
 
                 {/* Navigation Tabs */}
                 <div className="bg-white rounded-2xl border border-slate-200 p-1.5 flex flex-wrap gap-1.5 shadow-sm">
                     {[
+                        { key: 'orders', label: `Pesanan Masuk (${orders.length})`, icon: 'receipt_long' },
                         { key: 'clients', label: `Undangan Klien (${invitations.length})`, icon: 'people' },
                         { key: 'templates', label: `Template Generator (${templates.length})`, icon: 'dashboard_customize' },
                         { key: 'assets', label: `Aset & Audio (${assets.length})`, icon: 'perm_media' },
-                        { key: 'landing', label: `Landing & Referral WA (${referrers.length})`, icon: 'hub' },
+                        { key: 'landing', label: accessInfo.is_full_admin ? `Landing & Referral WA (${referrers.length})` : 'Link Referral Saya', icon: 'hub' },
                     ].map((tab) => (
                         <button
                             key={tab.key}
                             type="button"
                             onClick={() => setActiveTab(tab.key)}
-                            className={`flex-1 min-w-[120px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ${activeTab === tab.key ? 'bg-emerald-700 text-white shadow' : 'text-slate-600 hover:bg-slate-100'}`}
+                            className={`flex-1 min-w-[115px] py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ${activeTab === tab.key ? 'bg-emerald-700 text-white shadow' : 'text-slate-600 hover:bg-slate-100'}`}
                         >
                             <span className="material-icons text-base">{tab.icon}</span>
                             <span className="hidden sm:inline">{tab.label}</span>
@@ -440,6 +579,254 @@ const AdminInvitationsPage = () => {
                         </button>
                     ))}
                 </div>
+
+                {/* TAB 0: INCOMING ORDERS & REFERRAL CLAIM ASSIGNMENT */}
+                {activeTab === 'orders' && (
+                    <div className="space-y-4">
+                        <div className="bg-white rounded-2xl border border-slate-200 p-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 shadow-sm text-xs">
+                            <div className="relative lg:col-span-2">
+                                <span className="material-icons text-slate-400 text-lg absolute left-3 top-2">search</span>
+                                <input
+                                    type="text"
+                                    value={orderSearchQ}
+                                    onChange={(e) => setOrderSearchQ(e.target.value)}
+                                    placeholder="Cari no. order, nama pemesan, WA, email..."
+                                    className="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-xl"
+                                />
+                            </div>
+                            <select
+                                value={orderPaymentFilter}
+                                onChange={(e) => setOrderPaymentFilter(e.target.value)}
+                                className="px-3 py-2 border border-slate-200 rounded-xl font-semibold bg-white"
+                            >
+                                <option value="all">Semua Pembayaran</option>
+                                <option value="paid">Sudah Dibayar (Lunas)</option>
+                                <option value="pending">Menunggu Pembayaran</option>
+                                <option value="cancelled">Dibatalkan</option>
+                            </select>
+                            <select
+                                value={orderFulfillmentFilter}
+                                onChange={(e) => setOrderFulfillmentFilter(e.target.value)}
+                                className="px-3 py-2 border border-slate-200 rounded-xl font-semibold bg-white"
+                            >
+                                <option value="all">Semua Pengerjaan</option>
+                                <option value="new">Baru / Perlu Follow Up</option>
+                                <option value="followed_up">Sudah Di-Follow Up</option>
+                                <option value="in_progress">Sedang Dikerjakan</option>
+                                <option value="completed">Selesai / Terbit</option>
+                            </select>
+                            {accessInfo.is_full_admin && (
+                                <select
+                                    value={orderClaimFilter}
+                                    onChange={(e) => setOrderClaimFilter(e.target.value)}
+                                    className="px-3 py-2 border border-slate-200 rounded-xl font-semibold bg-white"
+                                >
+                                    <option value="all">Semua Hak Klaim</option>
+                                    <option value="unclaimed">Belum Diklaim (Umum Web)</option>
+                                    <option value="referral">Konsumen Referral (?ref)</option>
+                                    <option value="admin_assigned">Tugas Dikirim Admin</option>
+                                </select>
+                            )}
+                        </div>
+
+                        {loading ? (
+                            <div className="py-12 text-center text-sm text-slate-500">Memuat daftar pesanan...</div>
+                        ) : orders.length === 0 ? (
+                            <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center space-y-2">
+                                <span className="material-icons text-4xl text-slate-400">receipt_long</span>
+                                <h3 className="font-bold text-slate-800">Belum Ada Pesanan Masuk</h3>
+                                <p className="text-xs text-slate-500 max-w-md mx-auto">
+                                    {accessInfo.is_full_admin
+                                        ? 'Pesanan dari halaman /undangan (baik QRIS DynaQRIS maupun manual) akan otomatis muncul di sini untuk di-follow up dan dibagikan hak klaimnya.'
+                                        : 'Pesanan dari link referral Anda (?ref=kode) atau pesanan yang hak klaimnya dikirimkan Admin akan tampil di sini.'}
+                                </p>
+                            </div>
+                        ) : (
+                            <div className="space-y-3">
+                                {orders.map((ord) => {
+                                    const fulfillMeta = FULFILLMENT_LABELS[ord.fulfillment_status] || FULFILLMENT_LABELS.new;
+                                    const waFollowUpMsg = `Assalamu'alaikum Kak ${ord.customer_name}, kami dari tim Barakah Undangan menindaklanjuti pesanan Undangan Digital #${ord.order_number} (${ord.package_name}). Mohon dibantu data & foto mempelai agar undangan segera kami proses ya.`;
+                                    return (
+                                        <div key={ord.id} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+                                            <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
+                                                <div className="space-y-1.5 min-w-0 flex-1">
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <span className="font-mono text-xs font-extrabold px-2.5 py-1 rounded-lg bg-slate-900 text-white">
+                                                            {ord.order_number}
+                                                        </span>
+                                                        <span className={`text-[10px] font-extrabold px-2.5 py-1 rounded-full ${
+                                                            ord.payment_status === 'paid'
+                                                                ? 'bg-emerald-100 text-emerald-800'
+                                                                : ord.payment_status === 'cancelled'
+                                                                ? 'bg-red-100 text-red-700'
+                                                                : 'bg-amber-100 text-amber-900'
+                                                        }`}>
+                                                            {ord.payment_status === 'paid' ? 'LUNAS' : ord.payment_status === 'cancelled' ? 'BATAL' : 'MENUNGGU BAYAR'} ({ord.payment_method === 'dynaqris' ? 'DynaQRIS' : 'Manual'})
+                                                        </span>
+                                                        <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${fulfillMeta.cls}`}>
+                                                            {fulfillMeta.text}
+                                                        </span>
+                                                        {/* Tanda Konsumen Siapanya / Hak Klaim */}
+                                                        <span className={`text-[10px] font-extrabold px-2.5 py-1 rounded-full inline-flex items-center gap-1 ${
+                                                            ord.assigned_pic
+                                                                ? (ord.claim_source === 'admin_assigned' ? 'bg-purple-100 text-purple-900' : 'bg-teal-100 text-teal-900')
+                                                                : 'bg-rose-100 text-rose-800'
+                                                        }`}>
+                                                            <span className="material-icons text-[12px]">
+                                                                {ord.assigned_pic ? 'assignment_ind' : 'help_outline'}
+                                                            </span>
+                                                            {ord.claim_label}
+                                                        </span>
+                                                    </div>
+
+                                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                                                        <span className="font-extrabold text-slate-900">{ord.customer_name}</span>
+                                                        <span className="font-mono text-xs text-emerald-700 font-bold">+{ord.customer_phone}</span>
+                                                        <span className="text-xs text-slate-500">{ord.customer_email}</span>
+                                                    </div>
+
+                                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                                                        <span className="font-bold text-slate-800">{ord.package_name}</span>
+                                                        <span>•</span>
+                                                        <span className="font-extrabold text-emerald-700">
+                                                            Rp {Number(ord.final_amount || 0).toLocaleString('id-ID')}
+                                                        </span>
+                                                        {ord.design_label && (
+                                                            <>
+                                                                <span>•</span>
+                                                                <span>{ord.design_label}</span>
+                                                            </>
+                                                        )}
+                                                        {ord.referrer_ref_code && (
+                                                            <>
+                                                                <span>•</span>
+                                                                <span className="font-mono text-[11px] text-amber-800">
+                                                                    Asal ?ref={ord.referrer_ref_code}
+                                                                </span>
+                                                            </>
+                                                        )}
+                                                    </div>
+
+                                                    {ord.customer_notes && (
+                                                        <p className="text-[11px] text-slate-600 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-100">
+                                                            <strong>Catatan Pemesan:</strong> {ord.customer_notes}
+                                                        </p>
+                                                    )}
+                                                    {ord.claim_note && (
+                                                        <p className="text-[11px] text-purple-900 bg-purple-50 px-3 py-1.5 rounded-lg border border-purple-100">
+                                                            <strong>Catatan Tugas / Klaim:</strong> {ord.claim_note}
+                                                        </p>
+                                                    )}
+                                                </div>
+
+                                                <div className="flex flex-wrap items-center gap-2 shrink-0 text-xs font-bold">
+                                                    <a
+                                                        href={`https://wa.me/${ord.customer_phone}?text=${encodeURIComponent(waFollowUpMsg)}`}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="px-3 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white inline-flex items-center gap-1 no-underline"
+                                                    >
+                                                        <span className="material-icons text-sm">chat</span>
+                                                        <span>Follow Up WA</span>
+                                                    </a>
+
+                                                    {ord.payment_proof_url && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setProofPreviewUrl(getMediaUrl(ord.payment_proof_url))}
+                                                            className="px-3 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100"
+                                                        >
+                                                            Bukti Bayar
+                                                        </button>
+                                                    )}
+
+                                                    {accessInfo.is_full_admin && ord.payment_status !== 'paid' && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleOrderStatusChange(ord, { payment_status: 'paid' })}
+                                                            className="px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
+                                                        >
+                                                            Tandai Lunas
+                                                        </button>
+                                                    )}
+
+                                                    {accessInfo.is_full_admin && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => openAssignModal(ord)}
+                                                            className="px-3 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white inline-flex items-center gap-1"
+                                                        >
+                                                            <span className="material-icons text-sm">send</span>
+                                                            <span>{ord.assigned_pic ? 'Ubah / Kirim Hak Klaim' : 'Kirim Hak Klaim ke PIC'}</span>
+                                                        </button>
+                                                    )}
+
+                                                    {ord.invitation ? (
+                                                        <>
+                                                            <Link
+                                                                to={`/dashboard/admin/invitations/client/${ord.invitation}`}
+                                                                className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white no-underline"
+                                                            >
+                                                                Edit Undangan Klien
+                                                            </Link>
+                                                            {ord.invitation_public_path && (
+                                                                <a
+                                                                    href={ord.invitation_public_path}
+                                                                    target="_blank"
+                                                                    rel="noopener noreferrer"
+                                                                    className="px-3 py-2 rounded-xl bg-emerald-700 text-white no-underline"
+                                                                >
+                                                                    Buka
+                                                                </a>
+                                                            )}
+                                                        </>
+                                                    ) : (
+                                                        <Link
+                                                            to={`/dashboard/admin/invitations/client/new?order_id=${ord.id}`}
+                                                            className="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 no-underline inline-flex items-center gap-1"
+                                                        >
+                                                            <span className="material-icons text-sm">auto_fix_high</span>
+                                                            <span>Proses Jadi Undangan Klien</span>
+                                                        </Link>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-slate-500 font-semibold">Status Pengerjaan:</span>
+                                                    <select
+                                                        value={ord.fulfillment_status}
+                                                        onChange={(e) => handleOrderStatusChange(ord, { fulfillment_status: e.target.value })}
+                                                        className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 font-bold text-slate-800"
+                                                    >
+                                                        <option value="new">Baru / Perlu Follow Up</option>
+                                                        <option value="followed_up">Sudah Di-Follow Up</option>
+                                                        <option value="in_progress">Sedang Dikerjakan</option>
+                                                        <option value="completed">Selesai / Terbit</option>
+                                                        <option value="cancelled">Dibatalkan</option>
+                                                    </select>
+                                                </div>
+                                                <div className="flex items-center gap-3 text-slate-400">
+                                                    <span>Masuk: {new Date(ord.created_at).toLocaleString('id-ID')}</span>
+                                                    {accessInfo.is_full_admin && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleDeleteOrder(ord)}
+                                                            className="text-red-500 hover:text-red-700 font-bold"
+                                                        >
+                                                            Hapus
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                )}
 
                 {/* TAB 1: CLIENT INVITATIONS */}
                 {activeTab === 'clients' && (
@@ -735,7 +1122,8 @@ const AdminInvitationsPage = () => {
                 {/* TAB 4: LANDING PAGE & REFERRAL WA */}
                 {activeTab === 'landing' && (
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                        {/* Left 5 cols: Default Landing Settings */}
+                        {/* Left 5 cols: Default Landing Settings (Full Admin Only) */}
+                        {accessInfo.is_full_admin && (
                         <form
                             onSubmit={handleSaveLandingSetting}
                             className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3.5 text-xs"
@@ -927,9 +1315,11 @@ const AdminInvitationsPage = () => {
                                 {savingLanding ? 'Menyimpan...' : 'Simpan Pengaturan Landing & WA Default'}
                             </button>
                         </form>
+                        )}
 
-                        {/* Right 7 cols: PIC / Referrer Management */}
-                        <div className="lg:col-span-7 space-y-4">
+                        {/* Right cols: PIC / Referrer Management */}
+                        <div className={`${accessInfo.is_full_admin ? 'lg:col-span-7' : 'lg:col-span-12'} space-y-4`}>
+                            {accessInfo.is_full_admin && (
                             <form
                                 onSubmit={handleSaveReferrer}
                                 className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3 text-xs"
@@ -1124,6 +1514,7 @@ const AdminInvitationsPage = () => {
                                     </button>
                                 </div>
                             </form>
+                            )}
 
                             {/* List of Referrers */}
                             <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3 text-xs">
@@ -1166,20 +1557,24 @@ const AdminInvitationsPage = () => {
                                                         >
                                                             Salin Link
                                                         </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleEditReferrer(r)}
-                                                            className="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200"
-                                                        >
-                                                            Edit
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleDeleteReferrer(r)}
-                                                            className="p-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100"
-                                                        >
-                                                            <span className="material-icons text-sm">delete</span>
-                                                        </button>
+                                                        {accessInfo.is_full_admin && (
+                                                            <>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleEditReferrer(r)}
+                                                                    className="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200"
+                                                                >
+                                                                    Edit
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleDeleteReferrer(r)}
+                                                                    className="p-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100"
+                                                                >
+                                                                    <span className="material-icons text-sm">delete</span>
+                                                                </button>
+                                                            </>
+                                                        )}
                                                     </div>
                                                 </div>
                                             );
@@ -1349,6 +1744,108 @@ const AdminInvitationsPage = () => {
                                 ))
                             )}
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ASSIGN PIC / SEND CLAIM RIGHTS MODAL (FULL ADMIN ONLY) */}
+            {assigningOrder && (
+                <div className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4">
+                    <form
+                        onSubmit={handleAssignOrderSubmit}
+                        className="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl text-xs"
+                    >
+                        <div className="flex items-start justify-between gap-2">
+                            <div>
+                                <h3 className="font-extrabold text-base text-slate-900">
+                                    Kirim Tugas &amp; Hak Klaim Pesanan
+                                </h3>
+                                <p className="text-[11px] text-slate-500 mt-0.5">
+                                    Order <span className="font-mono font-bold text-slate-800">{assigningOrder.order_number}</span> • Pemesan: <strong>{assigningOrder.customer_name}</strong>
+                                </p>
+                            </div>
+                            <button type="button" onClick={() => setAssigningOrder(null)} className="text-slate-400">
+                                <span className="material-icons">close</span>
+                            </button>
+                        </div>
+
+                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                            <p className="font-bold text-slate-700">Status Klaim Saat Ini:</p>
+                            <p className="text-slate-600">{assigningOrder.claim_label}</p>
+                            {assigningOrder.referrer_ref_code && (
+                                <p className="text-[11px] text-amber-800">
+                                    Asal Link Referral: <span className="font-mono">?ref={assigningOrder.referrer_ref_code}</span> ({assigningOrder.referrer_name})
+                                </p>
+                            )}
+                        </div>
+
+                        <div>
+                            <label className="block font-bold text-slate-700 mb-1">Pilih PIC / Referral Penerima Hak Klaim</label>
+                            <select
+                                value={assignPicId}
+                                onChange={(e) => setAssignPicId(e.target.value)}
+                                className="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white font-semibold"
+                            >
+                                <option value="">-- Lepas Hak Klaim (Kembalikan ke Umum Web) --</option>
+                                {referrers.map((r) => (
+                                    <option key={r.id} value={String(r.id)}>
+                                        {r.display_name} (?ref={r.ref_code}) {!r.is_active ? '[Nonaktif]' : ''}
+                                    </option>
+                                ))}
+                            </select>
+                            <p className="text-[10px] text-slate-500 mt-1">
+                                PIC yang dipilih akan otomatis melihat pesanan ini di tab <strong>Pesanan Masuk</strong> &amp; bisa memprosesnya menjadi Undangan Klien.
+                            </p>
+                        </div>
+
+                        <div>
+                            <label className="block font-bold text-slate-700 mb-1">Catatan Tugas untuk PIC (Opsional)</label>
+                            <textarea
+                                rows={2}
+                                value={assignNote}
+                                onChange={(e) => setAssignNote(e.target.value)}
+                                placeholder="Misal: Klien minta warna sage green, segera hubungi via WA"
+                                className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                            />
+                        </div>
+
+                        <div className="flex justify-end gap-2 pt-1">
+                            <button
+                                type="button"
+                                onClick={() => setAssigningOrder(null)}
+                                className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600"
+                            >
+                                Batal
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={savingAssign}
+                                className="px-5 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold disabled:opacity-60"
+                            >
+                                {savingAssign ? 'Menyimpan...' : 'Kirim Hak Klaim & Tugas'}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
+
+            {/* PAYMENT PROOF PREVIEW MODAL */}
+            {proofPreviewUrl && (
+                <div
+                    onClick={() => setProofPreviewUrl('')}
+                    className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="bg-white rounded-2xl max-w-md w-full p-4 space-y-3 shadow-2xl"
+                    >
+                        <div className="flex items-center justify-between">
+                            <h3 className="font-bold text-sm">Bukti Pembayaran Pemesan</h3>
+                            <button type="button" onClick={() => setProofPreviewUrl('')} className="text-slate-400">
+                                <span className="material-icons">close</span>
+                            </button>
+                        </div>
+                        <img src={proofPreviewUrl} alt="Bukti Bayar" className="w-full max-h-[70vh] object-contain rounded-xl border border-slate-200" />
                     </div>
                 </div>
             )}

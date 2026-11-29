@@ -15,6 +15,18 @@ export const submitPublicRsvp = (uniqueCode, slug, payload) => {
     return api.post(`/invitations/public/${encodeURIComponent(uniqueCode)}/${encodeURIComponent(slug)}/rsvp/`, payload);
 };
 
+export const createPublicInvitationOrder = (payload) => {
+    return api.post('/invitations/public/orders/', payload);
+};
+
+export const uploadPublicInvitationOrderProof = (orderNumber, file) => {
+    const fd = new FormData();
+    fd.append('payment_proof', file);
+    return api.post(`/invitations/public/orders/${encodeURIComponent(orderNumber)}/upload-proof/`, fd, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+    });
+};
+
 // --- ADMIN: TEMPLATES ---
 export const getInvitationTemplates = () => api.get('/invitations/templates/');
 export const getInvitationTemplate = (id) => api.get(`/invitations/templates/${id}/`);
@@ -44,6 +56,7 @@ export const deleteInvitationAsset = (id) => api.delete(`/invitations/assets/${i
 export const getDigitalInvitations = (params = {}) => {
     const sp = new URLSearchParams();
     if (params.status && params.status !== 'all') sp.set('status', params.status);
+    if (params.pic_id) sp.set('pic_id', params.pic_id);
     if (params.q) sp.set('q', params.q);
     const qs = sp.toString() ? `?${sp.toString()}` : '';
     return api.get(`/invitations/items/${qs}`);
@@ -82,3 +95,24 @@ export const getInvitationEligibleUsers = (q = '') => {
     const qs = q ? `?q=${encodeURIComponent(q)}` : '';
     return api.get(`/invitations/referrers/eligible_users/${qs}`);
 };
+
+export const getInvitationAccessInfo = () => api.get('/invitations/referrers/access_info/');
+
+// --- ADMIN / PIC: INCOMING ORDERS & REFERRAL CLAIMS ---
+export const getInvitationOrders = (params = {}) => {
+    const sp = new URLSearchParams();
+    if (params.payment_status && params.payment_status !== 'all') sp.set('payment_status', params.payment_status);
+    if (params.fulfillment_status && params.fulfillment_status !== 'all') sp.set('fulfillment_status', params.fulfillment_status);
+    if (params.claim && params.claim !== 'all') sp.set('claim', params.claim);
+    if (params.pic_id) sp.set('pic_id', params.pic_id);
+    if (params.q) sp.set('q', params.q);
+    const qs = sp.toString() ? `?${sp.toString()}` : '';
+    return api.get(`/invitations/orders/${qs}`);
+};
+export const getInvitationOrder = (id) => api.get(`/invitations/orders/${id}/`);
+export const getInvitationOrdersSummary = () => api.get('/invitations/orders/summary/');
+export const assignInvitationOrderPic = (orderId, picId, claimNote = '') =>
+    api.post(`/invitations/orders/${orderId}/assign_pic/`, { pic_id: picId || null, claim_note: claimNote });
+export const updateInvitationOrderStatus = (orderId, data) =>
+    api.patch(`/invitations/orders/${orderId}/update_status/`, data);
+export const deleteInvitationOrder = (orderId) => api.delete(`/invitations/orders/${orderId}/`);

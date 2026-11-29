@@ -262,3 +262,120 @@ class DigitalInvitationApiTest(TestCase):
         pic_ref.save()
         self.assertFalse(pic_user.has_menu_access('digital_invitations'))
         self.assertEqual(self.client.get('/api/invitations/templates/').status_code, 403)
+
+    def test_public_checkout_dynaqris_and_pic_claim_scoping(self):
+        from .models import InvitationReferrer, InvitationLandingSetting, InvitationOrder
+        from .presets import ensure_starter_templates
+
+        ensure_starter_templates()
+        InvitationLandingSetting.get_settings()
+        tpl = InvitationTemplate.objects.first()
+
+        user_a = User.objects.create_user(username='pic_a', email='pica@example.com', password='pw', role='user')
+        user_b = User.objects.create_user(username='pic_b', email='picb@example.com', password='pw', role='user')
+        pic_a = InvitationReferrer.objects.create(user=user_a, ref_code='pic-a', display_name='Tim A', whatsapp_number='0811111111', is_active=True)
+        pic_b = InvitationReferrer.objects.create(user=user_b, ref_code='pic-b', display_name='Tim B', whatsapp_number='0822222222', is_active=True)
+
+        # Validation check: missing email should fail
+        self.client.force_authenticate(user=None)
+        res_bad = self.client.post(
+            '/api/invitations/public/orders/',
+            {'customer_name': 'Fulan', 'customer_phone': '08123456789', 'customer_email': ''},
+            format='json',
+        )
+        self.assertEqual(res_bad.status_code, 400)
+
+        # Referral checkout -> auto claimed by PIC A
+        res_ref_ord = self.client.post(
+            '/api/invitations/public/orders/',
+            {
+                'customer_name': 'Klien Referral A',
+                'customer_phone': '081200001111',
+                'customer_email': 'klienA@example.com',
+                'package_name': 'Paket Hemat',
+                'template_id': tpl.id,
+                'ref_code': 'pic-a',
+            },
+            format='json',
+        )
+        self.assertEqual(res_ref_ord.status_code, 201)
+        ord_a_data = res_ref_ord.data['order']
+        self.assertEqual(ord_a_data['claim_source'], 'referral')
+        self.assertEqual(ord_a_data['assigned_pic'], pic_a.id)
+        self.assertEqual(int(float(ord_a_data['base_amount'])), 99000)
+
+        # Direct checkout without ?ref -> unclaimed initially
+        res_direct_ord = self.client.post(
+            '/api/invitations/public/orders/',
+            {
+                'customer_name': 'Klien Umum Web',
+                'customer_phone': '081300002222',
+                'customer_email': 'umum@example.com',
+                'package_name': 'Paket Premium',
+                'template_id': tpl.id,
+            },
+            format='json',
+        )
+        self.assertEqual(res_direct_ord.status_code, 201)
+        ord_direct_data = res_direct_ord.data['order']
+        self.assertEqual(ord_direct_data['claim_source'], 'direct')
+        self.assertIsNone(ord_direct_data['assigned_pic'])
+        self.assertEqual(int(float(ord_direct_data['base_amount'])), 149000)
+
+        # Verify payment via DynaQRIS check-status endpoint
+        res_verify = self.client.post(
+            '/api/payments/dynaqris/check-status/',
+            {'type': 'invitation', 'reference_id': ord_direct_data['order_number'], 'action': 'verify'},
+            format='json',
+        )
+        self.assertEqual(res_verify.status_code, 200)
+        res_check = self.client.get(f"/api/payments/dynaqris/check-status/?type=invitation&reference_id={ord_direct_data['order_number']}")
+        self.assertTrue(res_check.data['verified'])
+
+        # PIC A only sees ord_a, cannot see ord_direct, and cannot assign_pic
+        self.client.force_authenticate(user=user_a)
+        res_a_list = self.client.get('/api/invitations/orders/')
+        self.assertEqual([o['order_number'] for o in res_a_list.data], [ord_a_data['order_number']])
+        res_a_assign = self.client.post(f"/api/invitations/orders/{ord_direct_data['id']}/assign_pic/", {'pic_id': pic_a.id}, format='json')
+        self.assertEqual(res_a_assign.status_code, 403)
+
+        # Full Admin sees ALL orders and assigns direct order claim to PIC B
+        self.client.force_authenticate(user=self.admin)
+        res_admin_list = self.client.get('/api/invitations/orders/')
+        self.assertEqual(len(res_admin_list.data), 2)
+        res_assign = self.client.post(
+            f"/api/invitations/orders/{ord_direct_data['id']}/assign_pic/",
+            {'pic_id': pic_b.id, 'claim_note': 'Tolong dikerjakan hari ini'},
+            format='json',
+        )
+        self.assertEqual(res_assign.status_code, 200)
+        self.assertEqual(res_assign.data['assigned_pic'], pic_b.id)
+        self.assertEqual(res_assign.data['claim_source'], 'admin_assigned')
+
+        # PIC B now sees ord_direct and processes it into DigitalInvitation; PIC A cannot access it
+        self.client.force_authenticate(user=user_b)
+        res_b_list = self.client.get('/api/invitations/orders/')
+        self.assertEqual([o['order_number'] for o in res_b_list.data], [ord_direct_data['order_number']])
+        res_b_inv = self.client.post(
+            '/api/invitations/items/',
+            {
+                'template': tpl.id,
+                'title': 'Undangan Klien Umum Web',
+                'client_name': 'Klien Umum Web',
+                'client_phone': '6281300002222',
+                'status': 'published',
+                'source_order_id': ord_direct_data['id'],
+            },
+            format='json',
+        )
+        self.assertEqual(res_b_inv.status_code, 201)
+        ord_direct_obj = InvitationOrder.objects.get(id=ord_direct_data['id'])
+        self.assertEqual(ord_direct_obj.invitation_id, res_b_inv.data['id'])
+        self.assertEqual(ord_direct_obj.fulfillment_status, 'completed')
+
+        # PIC A cannot list or open PIC B's DigitalInvitation
+        self.client.force_authenticate(user=user_a)
+        res_a_invs = self.client.get('/api/invitations/items/')
+        self.assertEqual(len(res_a_invs.data), 0)
+        res_a_detail = self.client.get(f"/api/invitations/items/{res_b_inv.data['id']}/")
+        self.assertEqual(res_a_detail.status_code, 404)

@@ -259,6 +259,18 @@ class GenerateDynaQRISView(APIView):
                         spo.amount = final_amount
                         spo.payment_method = 'dynaqris'
                         spo.save(update_fields=['amount', 'payment_method'])
+                elif transaction_type in ['invitation', 'undangan', 'digital_invitation']:
+                    from invitations.models import InvitationOrder
+                    inv_ord = InvitationOrder.objects.filter(
+                        Q(id=int(clean_ref) if clean_ref.isdigit() else 0) | Q(order_number=clean_ref) | Q(order_number=reference_id)
+                    ).first()
+                    if inv_ord:
+                        base_val = inv_ord.base_amount or inv_ord.final_amount or Decimal('0')
+                        diff = final_amount - Decimal(str(base_val))
+                        inv_ord.admin_fee = max(Decimal('0'), diff)
+                        inv_ord.final_amount = final_amount
+                        inv_ord.payment_method = 'dynaqris'
+                        inv_ord.save(update_fields=['admin_fee', 'final_amount', 'payment_method'])
             except Exception as sync_err:
                 logger.error(f"Failed to synchronize {transaction_type} record with generated amount {final_amount}: {sync_err}")
                 logger.error(f"Error syncing final DynaQRIS amount {final_amount} for {transaction_type} #{reference_id}: {sync_err}")
@@ -470,6 +482,20 @@ class CheckDynaQRISStatusView(APIView):
                     'service_id': svc_order.service.id,
                     'service_slug': svc_order.service.slug
                 }
+        elif transaction_type in ['invitation', 'undangan', 'digital_invitation']:
+            from invitations.models import InvitationOrder
+            inv_order = None
+            if str(reference_id).isdigit():
+                inv_order = InvitationOrder.objects.filter(id=int(reference_id)).first()
+            if not inv_order:
+                inv_order = InvitationOrder.objects.filter(order_number=reference_id).first()
+            if inv_order:
+                status_result = {
+                    'status': inv_order.payment_status,
+                    'verified': inv_order.payment_status == 'paid',
+                    'order_number': inv_order.order_number,
+                    'amount': float(inv_order.final_amount or 0),
+                }
 
         return Response(status_result)
 
@@ -595,6 +621,21 @@ class CheckDynaQRISStatusView(APIView):
                 return Response({'success': True, 'message': f"Pembayaran Publikasi Jasa '{svc.title}' berhasil diverifikasi! Masa aktif +{days_to_add} hari."})
             else:
                 return Response({'error': 'Pesanan pembayaran jasa tidak ditemukan.'}, status=status.HTTP_404_NOT_FOUND)
+        elif transaction_type in ['invitation', 'undangan', 'digital_invitation']:
+            from invitations.models import InvitationOrder
+            inv_order = None
+            if str(reference_id).isdigit():
+                inv_order = InvitationOrder.objects.filter(id=int(reference_id)).first()
+            if not inv_order:
+                inv_order = InvitationOrder.objects.filter(order_number=reference_id).first()
+            if inv_order:
+                inv_order.payment_status = 'paid'
+                inv_order.paid_at = timezone.now()
+                inv_order.payment_method = 'dynaqris'
+                inv_order.save(update_fields=['payment_status', 'paid_at', 'payment_method', 'updated_at'])
+                return Response({'success': True, 'message': f"Pembayaran Undangan Digital #{inv_order.order_number} berhasil diverifikasi!"})
+            else:
+                return Response({'error': 'Pesanan undangan digital tidak ditemukan.'}, status=status.HTTP_404_NOT_FOUND)
 
         return Response({'error': 'Transaksi tidak ditemukan.'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -1320,6 +1361,32 @@ class AndroidNotificationWebhookView(APIView):
                     "reference_id": svc_order.id,
                     "order_number": svc_order.order_number,
                     "service_title": svc.title,
+                    "amount": float(amt),
+                    "extracted_amounts": [float(a) for a in extracted_amounts],
+                    "message": msg
+                })
+
+            # 8. Match active pending Digital Invitation Order
+            from invitations.models import InvitationOrder
+            inv_order = InvitationOrder.objects.filter(
+                payment_status__in=['pending', 'unpaid', ''],
+                final_amount=amt
+            ).order_by('-created_at').first()
+            if inv_order:
+                inv_order.payment_status = 'paid'
+                inv_order.paid_at = timezone.now()
+                inv_order.payment_method = 'dynaqris'
+                inv_order.save(update_fields=['payment_status', 'paid_at', 'payment_method', 'updated_at'])
+
+                msg = f"Pembayaran Pesanan Undangan Digital #{inv_order.order_number} ({inv_order.customer_name}) sebesar Rp {float(amt):,.0f} berhasil diverifikasi otomatis via Webhook!"
+                logger.info(msg)
+                return Response({
+                    "success": True,
+                    "matched": True,
+                    "type": "invitation",
+                    "reference_id": inv_order.id,
+                    "order_number": inv_order.order_number,
+                    "customer_name": inv_order.customer_name,
                     "amount": float(amt),
                     "extracted_amounts": [float(a) for a in extracted_amounts],
                     "message": msg

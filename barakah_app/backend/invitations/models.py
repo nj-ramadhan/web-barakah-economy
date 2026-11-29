@@ -1,11 +1,37 @@
+from decimal import Decimal
 import re
 import secrets
 import string
 from django.db import models
+from django.utils import timezone
 from django.utils.text import slugify
 
 
 CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+
+
+def parse_package_price_amount(raw_price, default_amount=99000):
+    """Extract numeric IDR integer amount from price strings like 'Rp 99.000'."""
+    if isinstance(raw_price, (int, float, Decimal)):
+        val = int(round(float(raw_price)))
+        return val if val > 0 else default_amount
+    digits = re.sub(r'\D+', '', str(raw_price or ''))
+    if digits:
+        val = int(digits)
+        if val > 0:
+            return val
+    return default_amount
+
+
+def generate_invitation_order_number():
+    """Generate unique order number for digital invitation orders."""
+    date_part = timezone.now().strftime('%Y%m%d')
+    for _ in range(30):
+        rand_part = ''.join(secrets.choice(CODE_ALPHABET) for _ in range(5))
+        candidate = f"INV-{date_part}-{rand_part}"
+        if not InvitationOrder.objects.filter(order_number=candidate).exists():
+            return candidate
+    return f"INV-{date_part}-{secrets.token_hex(3).upper()}"
 
 
 def normalize_wa_number(raw_phone):
@@ -318,3 +344,108 @@ class InvitationRsvp(models.Model):
 
     def __str__(self):
         return f"{self.guest_name} - {self.invitation.unique_code}"
+
+
+class InvitationOrder(models.Model):
+    """Pesanan masuk pembuat undangan digital dari Landing Page dengan pembayaran QRIS/Manual & hak klaim referral."""
+
+    PAYMENT_METHOD_CHOICES = [
+        ('dynaqris', 'DynaQRIS Otomatis'),
+        ('manual', 'Transfer / QRIS Manual'),
+    ]
+    PAYMENT_STATUS_CHOICES = [
+        ('pending', 'Menunggu Pembayaran'),
+        ('paid', 'Sudah Dibayar'),
+        ('cancelled', 'Dibatalkan'),
+    ]
+    FULFILLMENT_STATUS_CHOICES = [
+        ('new', 'Baru / Perlu Follow Up'),
+        ('followed_up', 'Sudah Di-Follow Up'),
+        ('in_progress', 'Sedang Dikerjakan'),
+        ('completed', 'Selesai / Terbit'),
+        ('cancelled', 'Dibatalkan'),
+    ]
+    CLAIM_SOURCE_CHOICES = [
+        ('direct', 'Konsumen Langsung Web'),
+        ('referral', 'Konsumen Referral (?ref)'),
+        ('admin_assigned', 'Tugas Dikirim oleh Admin'),
+    ]
+
+    order_number = models.CharField(max_length=40, unique=True, db_index=True, blank=True)
+    template = models.ForeignKey(
+        InvitationTemplate, on_delete=models.SET_NULL, null=True, blank=True, related_name='orders'
+    )
+    design_label = models.CharField(max_length=180, blank=True, default='')
+    package_name = models.CharField(max_length=150)
+    base_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    admin_fee = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    final_amount = models.DecimalField(max_digits=12, decimal_places=2)
+
+    customer_name = models.CharField(max_length=150)
+    customer_phone = models.CharField(max_length=30)
+    customer_email = models.EmailField()
+    customer_notes = models.TextField(blank=True, default='')
+
+    # Jejak referral asli dari link ?ref= saat konsumen checkout
+    referrer = models.ForeignKey(
+        InvitationReferrer,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='referred_orders',
+        help_text='PIC referral pemilik link ?ref= asal konsumen',
+    )
+    ref_code_used = models.CharField(max_length=60, blank=True, default='')
+
+    # Pemegang hak klaim aktif / PIC yang ditugaskan mengerjakan
+    assigned_pic = models.ForeignKey(
+        InvitationReferrer,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='assigned_orders',
+        help_text='PIC pemegang hak klaim & penanggung jawab pengerjaan pesanan ini',
+    )
+    claim_source = models.CharField(max_length=25, choices=CLAIM_SOURCE_CHOICES, default='direct')
+    assigned_by = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='assigned_invitation_orders',
+    )
+    assigned_at = models.DateTimeField(null=True, blank=True)
+    claim_note = models.TextField(blank=True, default='')
+
+    payment_method = models.CharField(max_length=20, choices=PAYMENT_METHOD_CHOICES, default='dynaqris')
+    payment_status = models.CharField(max_length=20, choices=PAYMENT_STATUS_CHOICES, default='pending')
+    payment_proof = models.ImageField(upload_to='invitations/order_proofs/', null=True, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    fulfillment_status = models.CharField(max_length=25, choices=FULFILLMENT_STATUS_CHOICES, default='new')
+    invitation = models.ForeignKey(
+        DigitalInvitation,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='source_orders',
+        help_text='Undangan digital klien yang dibuat dari pesanan ini',
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def save(self, *args, **kwargs):
+        if not self.order_number:
+            self.order_number = generate_invitation_order_number()
+        if self.customer_phone:
+            self.customer_phone = normalize_wa_number(self.customer_phone)
+        if not self.final_amount:
+            self.final_amount = (self.base_amount or Decimal('0')) + (self.admin_fee or Decimal('0'))
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.order_number} - {self.customer_name} ({self.payment_status})"

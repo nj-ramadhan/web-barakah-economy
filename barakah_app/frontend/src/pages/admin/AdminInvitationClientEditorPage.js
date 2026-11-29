@@ -14,6 +14,8 @@ import {
     generateUniqueInvitationCode,
     uploadInvitationMedia,
     getInvitationReferrers,
+    getInvitationOrder,
+    getInvitationAccessInfo,
 } from '../../services/invitationApi';
 import { getMediaUrl } from '../../utils/mediaUtils';
 
@@ -35,6 +37,9 @@ const AdminInvitationClientEditorPage = () => {
     const [saving, setSaving] = useState(false);
     const [templates, setTemplates] = useState([]);
     const [referrers, setReferrers] = useState([]);
+    const [accessInfo, setAccessInfo] = useState({ is_full_admin: false, my_referrers: [] });
+    const [sourceOrder, setSourceOrder] = useState(null);
+    const sourceOrderId = searchParams.get('order_id') || '';
     const [activeFormTab, setActiveFormTab] = useState('template'); // 'template' | 'couple' | 'events' | 'gallery' | 'gift' | 'texts'
     const [showMobilePreview, setShowMobilePreview] = useState(false);
     const [showCustomStudio, setShowCustomStudio] = useState(false);
@@ -59,13 +64,17 @@ const AdminInvitationClientEditorPage = () => {
         const load = async () => {
             setLoading(true);
             try {
-                const [tplRes, refRes] = await Promise.all([
+                const [tplRes, refRes, accRes] = await Promise.all([
                     getInvitationTemplates(),
                     getInvitationReferrers().catch(() => ({ data: [] })),
+                    getInvitationAccessInfo().catch(() => ({ data: { is_full_admin: false, my_referrers: [] } })),
                 ]);
                 const tplList = tplRes.data?.results || tplRes.data || [];
+                const refList = refRes.data?.results || refRes.data || [];
+                const acc = accRes.data || { is_full_admin: false, my_referrers: [] };
                 setTemplates(tplList);
-                setReferrers(refRes.data?.results || refRes.data || []);
+                setReferrers(refList);
+                setAccessInfo(acc);
 
                 if (isEdit) {
                     const invRes = await getDigitalInvitation(id);
@@ -85,24 +94,48 @@ const AdminInvitationClientEditorPage = () => {
                     setCustomDesign(inv.custom_design || null);
                     setActiveFormTab('couple');
                 } else {
-                    const preselectedTpl = Number(searchParams.get('template')) || tplList[0]?.id || null;
-                    const codeRes = await generateUniqueInvitationCode().catch(() => ({ data: { unique_code: '' } }));
-                    setMeta((prev) => ({
-                        ...prev,
-                        template: preselectedTpl,
-                        unique_code: codeRes.data?.unique_code || '',
-                        slug: 'andi-dan-sari',
-                    }));
+                    const [codeRes, ordRes] = await Promise.all([
+                        generateUniqueInvitationCode().catch(() => ({ data: { unique_code: '' } })),
+                        sourceOrderId ? getInvitationOrder(sourceOrderId).catch(() => null) : Promise.resolve(null),
+                    ]);
+                    const ord = ordRes?.data || null;
+                    if (ord) {
+                        setSourceOrder(ord);
+                        const tplId = ord.template || Number(searchParams.get('template')) || tplList[0]?.id || null;
+                        const generatedTitle = `Undangan ${ord.customer_name}`;
+                        setMeta((prev) => ({
+                            ...prev,
+                            template: tplId,
+                            assigned_pic: ord.assigned_pic || (!acc.is_full_admin && refList[0]?.id ? refList[0].id : ''),
+                            unique_code: codeRes.data?.unique_code || '',
+                            slug: slugifyLocal(ord.customer_name) || 'undangan-klien',
+                            title: generatedTitle,
+                            client_name: ord.customer_name || '',
+                            client_phone: ord.customer_phone || '',
+                        }));
+                        setActiveFormTab('couple');
+                    } else {
+                        const preselectedTpl = Number(searchParams.get('template')) || tplList[0]?.id || null;
+                        setMeta((prev) => ({
+                            ...prev,
+                            template: preselectedTpl,
+                            assigned_pic: !acc.is_full_admin && refList[0]?.id ? refList[0].id : '',
+                            unique_code: codeRes.data?.unique_code || '',
+                            slug: 'andi-dan-sari',
+                        }));
+                    }
                 }
             } catch (err) {
                 console.error(err);
-                alert('Gagal memuat data undangan.');
+                alert(err?.response?.status === 403 || err?.response?.status === 404
+                    ? 'Anda tidak memiliki akses ke undangan/pesanan ini.'
+                    : 'Gagal memuat data undangan.');
             } finally {
                 setLoading(false);
             }
         };
         load();
-    }, [id, isEdit, searchParams]);
+    }, [id, isEdit, searchParams, sourceOrderId]);
 
     const selectedTemplateObj = templates.find((t) => t.id === Number(meta.template)) || templates[0] || null;
     const effectiveDesign = customDesign || selectedTemplateObj?.design_config || { theme: {}, sections: [] };
@@ -181,6 +214,7 @@ const AdminInvitationClientEditorPage = () => {
                 status: meta.status,
                 client_data: clientData,
                 custom_design: customDesign,
+                ...(sourceOrderId && !isEdit ? { source_order_id: Number(sourceOrderId) } : {}),
             };
 
             if (isEdit) {
@@ -311,6 +345,30 @@ const AdminInvitationClientEditorPage = () => {
                     </div>
                 </div>
 
+                {/* Source Order Banner (if processing from Incoming Order) */}
+                {sourceOrder && (
+                    <div className="mb-4 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                        <div>
+                            <span className="font-extrabold text-amber-950">
+                                Memproses Pesanan #{sourceOrder.order_number}
+                            </span>
+                            <span className="text-amber-800 ml-2">
+                                • {sourceOrder.customer_name} (+{sourceOrder.customer_phone} • {sourceOrder.customer_email}) • {sourceOrder.package_name}
+                            </span>
+                            {sourceOrder.customer_notes && (
+                                <p className="text-[11px] text-amber-900 mt-0.5">
+                                    Catatan Pemesan: {sourceOrder.customer_notes}
+                                </p>
+                            )}
+                        </div>
+                        <span className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold shrink-0 ${
+                            sourceOrder.payment_status === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-200 text-amber-950'
+                        }`}>
+                            {sourceOrder.payment_status === 'paid' ? 'LUNAS' : 'MENUNGGU BAYAR'}
+                        </span>
+                    </div>
+                )}
+
                 {/* Main Split: Form Editor + Live Mobile Preview */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                     {/* Left 7 cols: Form */}
@@ -389,10 +447,11 @@ const AdminInvitationClientEditorPage = () => {
                                     <label className="block font-bold text-slate-700 mb-1">PIC / Pembuat Pengerjaan</label>
                                     <select
                                         value={meta.assigned_pic || ''}
+                                        disabled={!accessInfo.is_full_admin}
                                         onChange={(e) => setMeta((p) => ({ ...p, assigned_pic: e.target.value }))}
-                                        className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                                        className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                                     >
-                                        <option value="">-- Tanpa PIC Khusus --</option>
+                                        {accessInfo.is_full_admin && <option value="">-- Tanpa PIC Khusus --</option>}
                                         {referrers.map((r) => (
                                             <option key={r.id} value={r.id}>
                                                 {r.display_name} (?ref={r.ref_code})

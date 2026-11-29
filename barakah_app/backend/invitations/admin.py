@@ -6,6 +6,7 @@ from .models import (
     InvitationReferrer,
     DigitalInvitation,
     InvitationRsvp,
+    InvitationOrder,
 )
 
 
@@ -47,3 +48,10 @@ class InvitationRsvpAdmin(admin.ModelAdmin):
     list_display = ('guest_name', 'invitation', 'attendance', 'guest_count', 'is_visible', 'created_at')
     list_filter = ('attendance', 'is_visible')
     search_fields = ('guest_name', 'message')
+
+
+@admin.register(InvitationOrder)
+class InvitationOrderAdmin(admin.ModelAdmin):
+    list_display = ('order_number', 'customer_name', 'customer_phone', 'package_name', 'final_amount', 'payment_status', 'fulfillment_status', 'claim_source', 'assigned_pic', 'created_at')
+    list_filter = ('payment_status', 'fulfillment_status', 'claim_source', 'payment_method')
+    search_fields = ('order_number', 'customer_name', 'customer_phone', 'customer_email', 'ref_code_used')

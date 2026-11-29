@@ -3,8 +3,15 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet';
 import InvitationCanvasRenderer from '../components/invitations/InvitationCanvasRenderer';
 import InvitationAudioPlayer from '../components/invitations/InvitationAudioPlayer';
+import DynaQRISModal from '../components/common/DynaQRISModal';
 import { DEFAULT_CLIENT_DATA } from '../components/invitations/invitationDefaults';
-import { getPublicInvitationLanding } from '../services/invitationApi';
+import {
+    getPublicInvitationLanding,
+    createPublicInvitationOrder,
+    uploadPublicInvitationOrderProof,
+} from '../services/invitationApi';
+import { getPublicPaymentConfig, generateDynaQRIS } from '../services/paymentApi';
+import { getMediaUrl } from '../utils/mediaUtils';
 
 const CATEGORY_LABELS = [
     { key: 'all', label: 'Semua Desain' },
@@ -77,14 +84,41 @@ const InvitationLandingPage = () => {
     const [heroIndex, setHeroIndex] = useState(0);
     const [previewTemplate, setPreviewTemplate] = useState(null);
 
+    // Web Payment & Order Checkout State
+    const [paymentConfig, setPaymentConfig] = useState(null);
+    const [checkoutModalOpen, setCheckoutModalOpen] = useState(false);
+    const [checkoutForm, setCheckoutForm] = useState({
+        customer_name: '',
+        customer_phone: '',
+        customer_email: '',
+        package_name: '',
+        template_id: '',
+        design_label: '',
+        customer_notes: '',
+        payment_method: 'dynaqris',
+    });
+    const [submittingOrder, setSubmittingOrder] = useState(false);
+    const [checkoutError, setCheckoutError] = useState('');
+    const [createdOrder, setCreatedOrder] = useState(null);
+    const [orderPaymentInfo, setOrderPaymentInfo] = useState(null);
+    const [qrisModalOpen, setQrisModalOpen] = useState(false);
+    const [qrisData, setQrisData] = useState(null);
+    const [orderPaidSuccess, setOrderPaidSuccess] = useState(false);
+    const [manualProofFile, setManualProofFile] = useState(null);
+    const [uploadingProof, setUploadingProof] = useState(false);
+
     useEffect(() => {
         const load = async () => {
             setLoading(true);
             try {
-                const res = await getPublicInvitationLanding(activeRef);
-                if (res.data?.setting) setSetting(res.data.setting);
-                if (res.data?.active_contact) setActiveContact(res.data.active_contact);
-                if (res.data?.templates) setTemplates(res.data.templates);
+                const [landingRes, payCfg] = await Promise.all([
+                    getPublicInvitationLanding(activeRef),
+                    getPublicPaymentConfig('invitation').catch(() => null),
+                ]);
+                if (landingRes.data?.setting) setSetting(landingRes.data.setting);
+                if (landingRes.data?.active_contact) setActiveContact(landingRes.data.active_contact);
+                if (landingRes.data?.templates) setTemplates(landingRes.data.templates);
+                if (payCfg) setPaymentConfig(payCfg);
             } catch (err) {
                 console.error('Failed to load invitation landing page:', err);
             } finally {
@@ -93,6 +127,116 @@ const InvitationLandingPage = () => {
         };
         load();
     }, [activeRef]);
+
+    const openCheckoutModal = ({ templateObj = null, designLabel = '', packageName = '' } = {}) => {
+        const pkgList = Array.isArray(setting.pricing_packages) ? setting.pricing_packages : [];
+        const defaultPkg = packageName || (pkgList[0]?.name || 'Paket Hemat');
+        const mode = paymentConfig?.active_mode || 'dynaqris';
+        const defaultMethod = mode === 'manual' ? 'manual' : 'dynaqris';
+
+        let savedUser = null;
+        try {
+            savedUser = JSON.parse(localStorage.getItem('user'));
+        } catch {
+            savedUser = null;
+        }
+
+        setCheckoutForm({
+            customer_name: savedUser?.name_full || savedUser?.username || '',
+            customer_phone: savedUser?.phone || '',
+            customer_email: savedUser?.email || '',
+            package_name: defaultPkg,
+            template_id: templateObj?.id ? String(templateObj.id) : '',
+            design_label: designLabel || '',
+            customer_notes: '',
+            payment_method: defaultMethod,
+        });
+        setCheckoutError('');
+        setCreatedOrder(null);
+        setOrderPaymentInfo(null);
+        setQrisData(null);
+        setQrisModalOpen(false);
+        setOrderPaidSuccess(false);
+        setManualProofFile(null);
+        setCheckoutModalOpen(true);
+    };
+
+    const parsePriceNumber = (priceStr) => {
+        const digits = String(priceStr || '').replace(/\D+/g, '');
+        const num = Number(digits);
+        return Number.isFinite(num) && num > 0 ? num : 99000;
+    };
+
+    const triggerDynaQrisForOrder = async (orderObj) => {
+        if (!orderObj) return;
+        const qrisRes = await generateDynaQRIS({
+            amount: Number(orderObj.base_amount || 99000),
+            reference_id: orderObj.order_number,
+            type: 'invitation',
+        });
+        if (qrisRes?.error) {
+            throw new Error(qrisRes.error);
+        }
+        setQrisData(qrisRes);
+        setQrisModalOpen(true);
+    };
+
+    const handleSubmitCheckout = async (e) => {
+        e.preventDefault();
+        setCheckoutError('');
+        setSubmittingOrder(true);
+        try {
+            const idx = templates.findIndex((t) => String(t.id) === String(checkoutForm.template_id));
+            const chosenTpl = idx >= 0 ? templates[idx] : null;
+            const resolvedLabel =
+                checkoutForm.design_label ||
+                (chosenTpl ? `Contoh Desain #${idx + 1} (${chosenTpl.category})` : '');
+
+            const res = await createPublicInvitationOrder({
+                customer_name: checkoutForm.customer_name,
+                customer_phone: checkoutForm.customer_phone,
+                customer_email: checkoutForm.customer_email,
+                package_name: checkoutForm.package_name,
+                template_id: checkoutForm.template_id || null,
+                design_label: resolvedLabel,
+                customer_notes: checkoutForm.customer_notes,
+                ref_code: activeContact.ref_code || activeRef || '',
+                payment_method: checkoutForm.payment_method,
+            });
+            const orderObj = res.data?.order;
+            const payCfg = res.data?.payment_config;
+            setCreatedOrder(orderObj);
+            setOrderPaymentInfo(payCfg);
+
+            if (orderObj && (payCfg?.payment_method === 'dynaqris' || orderObj.payment_method === 'dynaqris')) {
+                await triggerDynaQrisForOrder(orderObj);
+            }
+        } catch (err) {
+            const msg =
+                err?.response?.data?.error ||
+                err?.message ||
+                'Gagal membuat pesanan. Pastikan nama, no HP, dan email terisi valid.';
+            setCheckoutError(msg);
+        } finally {
+            setSubmittingOrder(false);
+        }
+    };
+
+    const handleUploadManualProof = async (e) => {
+        e.preventDefault();
+        if (!createdOrder || !manualProofFile) return;
+        setUploadingProof(true);
+        setCheckoutError('');
+        try {
+            const res = await uploadPublicInvitationOrderProof(createdOrder.order_number, manualProofFile);
+            if (res.data?.order) setCreatedOrder(res.data.order);
+            setOrderPaidSuccess(true);
+        } catch (err) {
+            setCheckoutError(err?.response?.data?.error || 'Gagal mengunggah bukti pembayaran.');
+        } finally {
+            setUploadingProof(false);
+        }
+    };
 
     const buildWaLink = (designLabel = '', packageName = '') => {
         const phone = activeContact.whatsapp_number || '6285643848251';
@@ -150,15 +294,14 @@ const InvitationLandingPage = () => {
                         <a href="#harga" className="hover:text-emerald-800 transition no-underline">Paket Harga</a>
                     </div>
 
-                    <a
-                        href={buildWaLink()}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm transition shrink-0 no-underline"
+                    <button
+                        type="button"
+                        onClick={() => openCheckoutModal()}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm transition shrink-0"
                     >
-                        <WhatsAppIcon className="w-4 h-4 shrink-0" />
+                        <span className="material-icons text-sm">qr_code_2</span>
                         <span>Pesan Sekarang</span>
-                    </a>
+                    </button>
                 </div>
             </header>
 
@@ -200,21 +343,29 @@ const InvitationLandingPage = () => {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-3 pt-1">
-                            <a
-                                href={buildWaLink()}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold shadow-lg shadow-emerald-900/15 transition hover:scale-[1.02] no-underline"
+                            <button
+                                type="button"
+                                onClick={() => openCheckoutModal()}
+                                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold shadow-lg shadow-emerald-900/15 transition hover:scale-[1.02]"
                             >
-                                <WhatsAppIcon className="w-4 h-4 shrink-0" />
-                                <span>Pesan via WhatsApp</span>
-                            </a>
+                                <span className="material-icons text-lg">qr_code_2</span>
+                                <span>Pesan &amp; Bayar Sekarang</span>
+                            </button>
                             <a
                                 href="#katalog-desain"
                                 className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white hover:bg-stone-100 text-stone-800 border border-stone-300 text-sm font-bold transition no-underline"
                             >
                                 <span className="material-icons text-lg text-amber-700">style</span>
                                 <span>Lihat Contoh Desain ({templates.length})</span>
+                            </a>
+                            <a
+                                href={buildWaLink()}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-emerald-800 hover:bg-emerald-50 text-xs font-bold transition no-underline"
+                            >
+                                <WhatsAppIcon className="w-4 h-4 shrink-0" />
+                                <span>Tanya via WhatsApp</span>
                             </a>
                         </div>
                     </div>
@@ -384,15 +535,14 @@ const InvitationLandingPage = () => {
                                                 <span className="material-icons text-sm">visibility</span>
                                                 <span>Preview</span>
                                             </button>
-                                            <a
-                                                href={buildWaLink(designLabel)}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white inline-flex items-center justify-center gap-1.5 shadow-sm no-underline"
+                                            <button
+                                                type="button"
+                                                onClick={() => openCheckoutModal({ templateObj: tpl, designLabel })}
+                                                className="py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white inline-flex items-center justify-center gap-1.5 shadow-sm"
                                             >
-                                                <WhatsAppIcon className="w-3.5 h-3.5 shrink-0" />
+                                                <span className="material-icons text-sm">shopping_bag</span>
                                                 <span>Pesan Desain Ini</span>
-                                            </a>
+                                            </button>
                                         </div>
                                     </div>
                                 );
@@ -468,19 +618,18 @@ const InvitationLandingPage = () => {
                                             ))}
                                         </ul>
                                     </div>
-                                    <a
-                                        href={buildWaLink('', pkg.name)}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className={`w-full py-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 transition no-underline ${
+                                    <button
+                                        type="button"
+                                        onClick={() => openCheckoutModal({ packageName: pkg.name })}
+                                        className={`w-full py-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-2 transition ${
                                             idx === 1
                                                 ? 'bg-amber-400 hover:bg-amber-300 text-stone-950'
                                                 : 'bg-emerald-700 hover:bg-emerald-800 text-white'
                                         }`}
                                     >
-                                        <WhatsAppIcon className="w-4 h-4 shrink-0" />
+                                        <span className="material-icons text-sm">qr_code_2</span>
                                         <span>Pilih {pkg.name}</span>
-                                    </a>
+                                    </button>
                                 </div>
                             ))}
                         </div>
@@ -584,19 +733,362 @@ const InvitationLandingPage = () => {
                             >
                                 Tutup
                             </button>
-                            <a
-                                href={buildWaLink(`Contoh Desain #${previewTemplate.number} (${previewTemplate.tpl.category})`)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold inline-flex items-center justify-center gap-2 no-underline"
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const chosen = previewTemplate.tpl;
+                                    const lbl = `Contoh Desain #${previewTemplate.number} (${chosen.category})`;
+                                    setPreviewTemplate(null);
+                                    openCheckoutModal({ templateObj: chosen, designLabel: lbl });
+                                }}
+                                className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold inline-flex items-center justify-center gap-2"
                             >
-                                <WhatsAppIcon className="w-4 h-4 shrink-0" />
+                                <span className="material-icons text-sm">qr_code_2</span>
                                 <span>Pesan Desain Ini</span>
-                            </a>
+                            </button>
                         </div>
                     </div>
                 </div>
             )}
+
+            {/* Checkout Pemesanan Undangan Digital (QRIS / DynaQRIS & Manual Transfer sesuai Settingan Web) */}
+            {checkoutModalOpen && (
+                <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+                    <div className="bg-white rounded-3xl max-w-lg w-full my-auto max-h-[92vh] flex flex-col overflow-hidden shadow-2xl border border-stone-200">
+                        <div className="px-5 py-4 border-b border-stone-200 bg-stone-50 flex items-center justify-between">
+                            <div>
+                                <h3 className="font-extrabold text-base text-stone-900">
+                                    {orderPaidSuccess ? 'Pesanan Berhasil Dibuat' : 'Form Pemesanan Undangan Digital'}
+                                </h3>
+                                <p className="text-[11px] text-stone-500">
+                                    {activeContact.source === 'referral'
+                                        ? `Referral PIC: ${activeContact.pic_name} (?ref=${activeContact.ref_code})`
+                                        : 'Layanan Resmi Barakah Undangan • Pembayaran Terintegrasi Web'}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setCheckoutModalOpen(false)}
+                                className="p-1.5 rounded-full hover:bg-stone-200 text-stone-600"
+                            >
+                                <span className="material-icons text-lg">close</span>
+                            </button>
+                        </div>
+
+                        <div className="p-5 overflow-y-auto space-y-4 text-xs">
+                            {checkoutError && (
+                                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 font-semibold">
+                                    {checkoutError}
+                                </div>
+                            )}
+
+                            {orderPaidSuccess && createdOrder ? (
+                                <div className="space-y-4 text-center py-2">
+                                    <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+                                        <span className="material-icons text-4xl">check_circle</span>
+                                    </div>
+                                    <div className="space-y-1">
+                                        <h4 className="font-extrabold text-lg text-stone-900">
+                                            {createdOrder.payment_status === 'paid'
+                                                ? 'Pembayaran Berhasil Diverifikasi!'
+                                                : 'Bukti Pembayaran Berhasil Dikirim!'}
+                                        </h4>
+                                        <p className="text-xs text-stone-600">
+                                            Nomor Pesanan: <span className="font-mono font-bold text-stone-900">{createdOrder.order_number}</span>
+                                        </p>
+                                    </div>
+                                    <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200 text-left space-y-1.5">
+                                        <div className="flex justify-between">
+                                            <span className="text-stone-500">Pemesan</span>
+                                            <span className="font-bold text-stone-900">{createdOrder.customer_name}</span>
+                                        </div>
+                                        <div className="flex justify-between">
+                                            <span className="text-stone-500">Paket</span>
+                                            <span className="font-bold text-stone-900">{createdOrder.package_name}</span>
+                                        </div>
+                                        {createdOrder.design_label && (
+                                            <div className="flex justify-between">
+                                                <span className="text-stone-500">Desain</span>
+                                                <span className="font-semibold text-stone-800">{createdOrder.design_label}</span>
+                                            </div>
+                                        )}
+                                        <div className="flex justify-between">
+                                            <span className="text-stone-500">Total Nominal</span>
+                                            <span className="font-extrabold text-emerald-700">
+                                                Rp {Number(createdOrder.final_amount || 0).toLocaleString('id-ID')}
+                                            </span>
+                                        </div>
+                                        <div className="flex justify-between">
+                                            <span className="text-stone-500">PIC / Penanggung Jawab</span>
+                                            <span className="font-bold text-amber-800">
+                                                {createdOrder.assigned_pic_name || activeContact.pic_name || 'Admin Barakah Undangan'}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <p className="text-[11px] text-stone-500 leading-relaxed">
+                                        Pesanan Anda sudah masuk ke sistem kami dan akan segera di-follow up oleh admin/PIC melalui WhatsApp ({createdOrder.customer_phone}) untuk pengisian data &amp; foto undangan.
+                                    </p>
+                                    <div className="flex flex-wrap gap-2 pt-1">
+                                        <a
+                                            href={`https://wa.me/${activeContact.whatsapp_number || '6285643848251'}?text=${encodeURIComponent(
+                                                `Assalamu'alaikum ${activeContact.pic_name}, saya ${createdOrder.customer_name} baru saja melakukan pemesanan Undangan Digital (#${createdOrder.order_number} - ${createdOrder.package_name}). Mohon dibantu prosesnya.`
+                                            )}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="flex-1 py-3 px-4 rounded-xl bg-green-600 hover:bg-green-700 text-white font-bold inline-flex items-center justify-center gap-2 no-underline"
+                                        >
+                                            <WhatsAppIcon className="w-4 h-4 shrink-0" />
+                                            <span>Konfirmasi via WhatsApp</span>
+                                        </a>
+                                        <button
+                                            type="button"
+                                            onClick={() => setCheckoutModalOpen(false)}
+                                            className="px-4 py-3 rounded-xl border border-stone-300 font-bold text-stone-700"
+                                        >
+                                            Tutup
+                                        </button>
+                                    </div>
+                                </div>
+                            ) : createdOrder && orderPaymentInfo?.payment_method === 'manual' ? (
+                                <form onSubmit={handleUploadManualProof} className="space-y-4">
+                                    <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">
+                                        <div className="flex items-center justify-between">
+                                            <span className="font-bold text-amber-900">No. Order: {createdOrder.order_number}</span>
+                                            <span className="font-extrabold text-emerald-800 text-sm">
+                                                Rp {Number(createdOrder.final_amount || 0).toLocaleString('id-ID')}
+                                            </span>
+                                        </div>
+                                        <p className="text-[11px] text-amber-900">
+                                            Silakan transfer sesuai nominal di atas ke rekening / QRIS berikut:
+                                        </p>
+                                        <div className="p-3 rounded-xl bg-white border border-amber-200 space-y-1">
+                                            <p className="font-bold text-stone-900">{orderPaymentInfo.bank_name}</p>
+                                            <p className="font-mono text-sm font-extrabold text-emerald-700">{orderPaymentInfo.account_number}</p>
+                                            <p className="text-[11px] text-stone-600">a.n. {orderPaymentInfo.account_name}</p>
+                                        </div>
+                                        {orderPaymentInfo.manual_qris_image_url && (
+                                            <div className="flex justify-center pt-2">
+                                                <img
+                                                    src={getMediaUrl(orderPaymentInfo.manual_qris_image_url)}
+                                                    alt="QRIS Pembayaran"
+                                                    className="w-48 h-48 object-contain rounded-xl border border-stone-200 bg-white p-2"
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
+                                    <div>
+                                        <label className="block font-bold text-stone-700 mb-1">Upload Bukti Transfer / QRIS *</label>
+                                        <input
+                                            type="file"
+                                            accept="image/*"
+                                            required
+                                            onChange={(e) => setManualProofFile(e.target.files?.[0] || null)}
+                                            className="w-full p-2 border border-stone-300 rounded-xl bg-stone-50"
+                                        />
+                                    </div>
+                                    <button
+                                        type="submit"
+                                        disabled={uploadingProof || !manualProofFile}
+                                        className="w-full py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold disabled:opacity-60"
+                                    >
+                                        {uploadingProof ? 'Mengunggah Bukti...' : 'Kirim Bukti Pembayaran'}
+                                    </button>
+                                </form>
+                            ) : createdOrder ? (
+                                <div className="space-y-4 text-center py-3">
+                                    <p className="font-bold text-stone-900">
+                                        Pesanan <span className="font-mono">{createdOrder.order_number}</span> menunggu pembayaran QRIS.
+                                    </p>
+                                    <p className="text-lg font-black text-emerald-700">
+                                        Rp {Number(createdOrder.final_amount || 0).toLocaleString('id-ID')}
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            if (qrisData) setQrisModalOpen(true);
+                                            else triggerDynaQrisForOrder(createdOrder).catch((err) => setCheckoutError(err.message));
+                                        }}
+                                        className="w-full py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold inline-flex items-center justify-center gap-2"
+                                    >
+                                        <span className="material-icons text-base">qr_code_2</span>
+                                        <span>Buka QRIS Pembayaran</span>
+                                    </button>
+                                </div>
+                            ) : (
+                                <form onSubmit={handleSubmitCheckout} className="space-y-3.5">
+                                    <div>
+                                        <label className="block font-bold text-stone-700 mb-1">Nama Lengkap *</label>
+                                        <input
+                                            type="text"
+                                            required
+                                            value={checkoutForm.customer_name}
+                                            onChange={(e) => setCheckoutForm((p) => ({ ...p, customer_name: e.target.value }))}
+                                            placeholder="Nama pemesan / mempelai"
+                                            className="w-full px-3.5 py-2.5 border border-stone-300 rounded-xl"
+                                        />
+                                    </div>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div>
+                                            <label className="block font-bold text-stone-700 mb-1">No. HP / WhatsApp *</label>
+                                            <input
+                                                type="tel"
+                                                required
+                                                value={checkoutForm.customer_phone}
+                                                onChange={(e) => setCheckoutForm((p) => ({ ...p, customer_phone: e.target.value }))}
+                                                placeholder="0812xxxxxxxx"
+                                                className="w-full px-3.5 py-2.5 border border-stone-300 rounded-xl font-mono"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block font-bold text-stone-700 mb-1">Email *</label>
+                                            <input
+                                                type="email"
+                                                required
+                                                value={checkoutForm.customer_email}
+                                                onChange={(e) => setCheckoutForm((p) => ({ ...p, customer_email: e.target.value }))}
+                                                placeholder="email@contoh.com"
+                                                className="w-full px-3.5 py-2.5 border border-stone-300 rounded-xl"
+                                            />
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label className="block font-bold text-stone-700 mb-1">Pilih Paket Undangan *</label>
+                                        <select
+                                            value={checkoutForm.package_name}
+                                            onChange={(e) => setCheckoutForm((p) => ({ ...p, package_name: e.target.value }))}
+                                            className="w-full px-3.5 py-2.5 border border-stone-300 rounded-xl bg-white font-semibold"
+                                        >
+                                            {(setting.pricing_packages || []).map((pkg, pIdx) => (
+                                                <option key={pIdx} value={pkg.name}>
+                                                    {pkg.name} — {pkg.price || `Rp ${parsePriceNumber(pkg.price_amount).toLocaleString('id-ID')}`}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block font-bold text-stone-700 mb-1">Contoh Desain Pilihan</label>
+                                        <select
+                                            value={checkoutForm.template_id}
+                                            onChange={(e) => {
+                                                const val = e.target.value;
+                                                const idx = templates.findIndex((t) => String(t.id) === val);
+                                                const chosen = idx >= 0 ? templates[idx] : null;
+                                                setCheckoutForm((p) => ({
+                                                    ...p,
+                                                    template_id: val,
+                                                    design_label: chosen ? `Contoh Desain #${idx + 1} (${chosen.category})` : '',
+                                                }));
+                                            }}
+                                            className="w-full px-3.5 py-2.5 border border-stone-300 rounded-xl bg-white"
+                                        >
+                                            <option value="">-- Konsultasi / Pilihkan Admin --</option>
+                                            {templates.map((t, idx) => (
+                                                <option key={t.id} value={String(t.id)}>
+                                                    Contoh Desain #{idx + 1} ({t.category})
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    {paymentConfig?.active_mode === 'both' && (
+                                        <div>
+                                            <label className="block font-bold text-stone-700 mb-1">Metode Pembayaran</label>
+                                            <div className="grid grid-cols-2 gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setCheckoutForm((p) => ({ ...p, payment_method: 'dynaqris' }))}
+                                                    className={`p-2.5 rounded-xl border text-left font-bold ${
+                                                        checkoutForm.payment_method === 'dynaqris'
+                                                            ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
+                                                            : 'border-stone-200 text-stone-600'
+                                                    }`}
+                                                >
+                                                    QRIS Otomatis (DynaQRIS)
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setCheckoutForm((p) => ({ ...p, payment_method: 'manual' }))}
+                                                    className={`p-2.5 rounded-xl border text-left font-bold ${
+                                                        checkoutForm.payment_method === 'manual'
+                                                            ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
+                                                            : 'border-stone-200 text-stone-600'
+                                                    }`}
+                                                >
+                                                    Transfer / QRIS Manual
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    <div>
+                                        <label className="block font-bold text-stone-700 mb-1">Catatan Acara (Opsional)</label>
+                                        <textarea
+                                            rows={2}
+                                            value={checkoutForm.customer_notes}
+                                            onChange={(e) => setCheckoutForm((p) => ({ ...p, customer_notes: e.target.value }))}
+                                            placeholder="Misal: Nama mempelai, tanggal acara, atau permintaan warna khusus"
+                                            className="w-full px-3.5 py-2 border border-stone-300 rounded-xl"
+                                        />
+                                    </div>
+
+                                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2 text-[11px]">
+                                        <div className="flex items-center gap-2 text-emerald-900 font-semibold">
+                                            <span className="material-icons text-base text-emerald-700">qr_code_2</span>
+                                            <span>
+                                                Pembayaran via:{' '}
+                                                <strong>
+                                                    {paymentConfig?.active_mode === 'manual'
+                                                        ? 'Transfer / QRIS Web'
+                                                        : 'QRIS Otomatis (DynaQRIS)'}
+                                                </strong>
+                                            </span>
+                                        </div>
+                                        {activeContact.source === 'referral' && (
+                                            <span className="px-2 py-0.5 rounded-full bg-white text-emerald-800 border border-emerald-200 font-bold shrink-0">
+                                                Ref: {activeContact.ref_code}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <button
+                                        type="submit"
+                                        disabled={submittingOrder}
+                                        className="w-full py-3.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-sm shadow-lg disabled:opacity-60 inline-flex items-center justify-center gap-2"
+                                    >
+                                        <span className="material-icons text-lg">payments</span>
+                                        <span>
+                                            {submittingOrder
+                                                ? 'Membuat Pesanan & QRIS...'
+                                                : paymentConfig?.active_mode === 'manual'
+                                                ? 'Lanjut ke Pembayaran'
+                                                : 'Buat Pesanan & Bayar QRIS'}
+                                        </span>
+                                    </button>
+                                </form>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            <DynaQRISModal
+                isOpen={qrisModalOpen}
+                onClose={() => setQrisModalOpen(false)}
+                qrisData={qrisData}
+                transactionType="invitation"
+                referenceId={createdOrder?.order_number}
+                amount={createdOrder?.final_amount || createdOrder?.base_amount}
+                onPaymentSuccess={() => {
+                    setQrisModalOpen(false);
+                    setOrderPaidSuccess(true);
+                    setCreatedOrder((prev) => (prev ? { ...prev, payment_status: 'paid' } : prev));
+                }}
+                onRefreshQRIS={() => {
+                    if (createdOrder) {
+                        triggerDynaQrisForOrder(createdOrder).catch((err) => setCheckoutError(err.message));
+                    }
+                }}
+            />
         </div>
     );
 };

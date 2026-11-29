@@ -7,8 +7,9 @@ const getAuthHeaders = () => {
     return user && user.access ? { Authorization: `Bearer ${user.access}` } : {};
 };
 
-export const getPublicPaymentConfig = async () => {
-    const response = await axios.get(`${API_BASE_URL}/api/payments/config/`);
+export const getPublicPaymentConfig = async (moduleCode = '') => {
+    const query = moduleCode ? `?module=${encodeURIComponent(moduleCode)}` : '';
+    const response = await axios.get(`${API_BASE_URL}/api/payments/config/${query}`);
     return response.data;
 };
 

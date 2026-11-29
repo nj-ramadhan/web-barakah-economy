@@ -26,6 +26,9 @@ MODULE_CODE_MAP = {
     'landing-page': 'landing_page',
     'service': 'service',
     'jasa': 'service',
+    'invitation': 'invitation',
+    'undangan': 'invitation',
+    'digital_invitation': 'invitation',
 }
 
 class DynaQRISService:

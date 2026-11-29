@@ -7,6 +7,7 @@ from .models import (
     InvitationReferrer,
     DigitalInvitation,
     InvitationRsvp,
+    InvitationOrder,
 )
 
 
@@ -131,6 +132,7 @@ class DigitalInvitationSerializer(serializers.ModelSerializer):
     slug = serializers.SlugField(required=False, allow_blank=True, max_length=180)
     template_name = serializers.SerializerMethodField()
     assigned_pic_name = serializers.SerializerMethodField()
+    assigned_pic_ref_code = serializers.SerializerMethodField()
     effective_design = serializers.SerializerMethodField()
     public_path = serializers.ReadOnlyField()
     rsvp_count = serializers.SerializerMethodField()
@@ -139,20 +141,23 @@ class DigitalInvitationSerializer(serializers.ModelSerializer):
     class Meta:
         model = DigitalInvitation
         fields = [
-            'id', 'template', 'template_name', 'assigned_pic', 'assigned_pic_name',
+            'id', 'template', 'template_name', 'assigned_pic', 'assigned_pic_name', 'assigned_pic_ref_code',
             'unique_code', 'slug',
             'title', 'client_name', 'client_phone', 'event_category',
             'status', 'views_count', 'client_data', 'custom_design',
             'effective_design', 'public_path', 'rsvp_count', 'rsvp_hadir_count',
             'created_at', 'updated_at',
         ]
-        read_only_fields = ['id', 'template_name', 'assigned_pic_name', 'effective_design', 'public_path', 'views_count', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'template_name', 'assigned_pic_name', 'assigned_pic_ref_code', 'effective_design', 'public_path', 'views_count', 'created_at', 'updated_at']
 
     def get_template_name(self, obj):
         return obj.template.name if obj.template else 'Tanpa Master Template'
 
     def get_assigned_pic_name(self, obj):
         return obj.assigned_pic.display_name if obj.assigned_pic else ''
+
+    def get_assigned_pic_ref_code(self, obj):
+        return obj.assigned_pic.ref_code if obj.assigned_pic else ''
 
     def get_effective_design(self, obj):
         if obj.custom_design:
@@ -218,3 +223,87 @@ class PublicDigitalInvitationSerializer(serializers.ModelSerializer):
     def get_rsvps(self, obj):
         visible = obj.rsvps.filter(is_visible=True)[:100]
         return InvitationRsvpSerializer(visible, many=True).data
+
+
+class InvitationOrderSerializer(serializers.ModelSerializer):
+    template_name = serializers.SerializerMethodField()
+    template_category = serializers.SerializerMethodField()
+    referrer_name = serializers.SerializerMethodField()
+    referrer_ref_code = serializers.SerializerMethodField()
+    assigned_pic_name = serializers.SerializerMethodField()
+    assigned_pic_ref_code = serializers.SerializerMethodField()
+    assigned_pic_whatsapp = serializers.SerializerMethodField()
+    assigned_pic_user_id = serializers.SerializerMethodField()
+    assigned_by_username = serializers.SerializerMethodField()
+    claim_label = serializers.SerializerMethodField()
+    payment_proof_url = serializers.SerializerMethodField()
+    invitation_unique_code = serializers.SerializerMethodField()
+    invitation_slug = serializers.SerializerMethodField()
+    invitation_public_path = serializers.SerializerMethodField()
+
+    class Meta:
+        model = InvitationOrder
+        fields = [
+            'id', 'order_number', 'template', 'template_name', 'template_category', 'design_label',
+            'package_name', 'base_amount', 'admin_fee', 'final_amount',
+            'customer_name', 'customer_phone', 'customer_email', 'customer_notes',
+            'referrer', 'referrer_name', 'referrer_ref_code', 'ref_code_used',
+            'assigned_pic', 'assigned_pic_name', 'assigned_pic_ref_code', 'assigned_pic_whatsapp', 'assigned_pic_user_id',
+            'claim_source', 'claim_label', 'assigned_by', 'assigned_by_username', 'assigned_at', 'claim_note',
+            'payment_method', 'payment_status', 'payment_proof', 'payment_proof_url', 'paid_at',
+            'fulfillment_status', 'invitation', 'invitation_unique_code', 'invitation_slug', 'invitation_public_path',
+            'created_at', 'updated_at',
+        ]
+        read_only_fields = [
+            'id', 'order_number', 'created_at', 'updated_at',
+        ]
+
+    def get_template_name(self, obj):
+        return obj.template.name if obj.template else ''
+
+    def get_template_category(self, obj):
+        return obj.template.category if obj.template else ''
+
+    def get_referrer_name(self, obj):
+        return obj.referrer.display_name if obj.referrer else ''
+
+    def get_referrer_ref_code(self, obj):
+        return obj.referrer.ref_code if obj.referrer else (obj.ref_code_used or '')
+
+    def get_assigned_pic_name(self, obj):
+        return obj.assigned_pic.display_name if obj.assigned_pic else ''
+
+    def get_assigned_pic_ref_code(self, obj):
+        return obj.assigned_pic.ref_code if obj.assigned_pic else ''
+
+    def get_assigned_pic_whatsapp(self, obj):
+        return obj.assigned_pic.whatsapp_number if obj.assigned_pic else ''
+
+    def get_assigned_pic_user_id(self, obj):
+        return obj.assigned_pic.user_id if obj.assigned_pic else None
+
+    def get_assigned_by_username(self, obj):
+        return obj.assigned_by.username if obj.assigned_by else ''
+
+    def get_claim_label(self, obj):
+        if obj.assigned_pic:
+            if obj.claim_source == 'admin_assigned':
+                return f"Tugas Admin -> {obj.assigned_pic.display_name}"
+            return f"Konsumen Referral: {obj.assigned_pic.display_name}"
+        if obj.referrer:
+            return f"Konsumen Referral: {obj.referrer.display_name}"
+        return "Konsumen Langsung Web (Belum Diklaim)"
+
+    def get_payment_proof_url(self, obj):
+        if obj.payment_proof and hasattr(obj.payment_proof, 'url'):
+            return obj.payment_proof.url
+        return ''
+
+    def get_invitation_unique_code(self, obj):
+        return obj.invitation.unique_code if obj.invitation else ''
+
+    def get_invitation_slug(self, obj):
+        return obj.invitation.slug if obj.invitation else ''
+
+    def get_invitation_public_path(self, obj):
+        return obj.invitation.public_path if obj.invitation else ''
