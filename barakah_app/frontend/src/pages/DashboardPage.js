@@ -111,6 +111,16 @@ const DashboardPage = () => {
                 setWithdrawalHistory(historyRes.data);
                 setUserProfile(profileRes);
                 if (profileRes.username) setUsername(profileRes.username);
+                if (Array.isArray(profileRes?.accessible_menus) && user) {
+                    try {
+                        localStorage.setItem('user', JSON.stringify({
+                            ...user,
+                            accessible_menus: profileRes.accessible_menus,
+                        }));
+                    } catch {
+                        // Ignore storage quota errors
+                    }
+                }
                 if (testimonialRes.data.id) {
                     setMyTestimonial(testimonialRes.data);
                     setTestimonialForm({ content: testimonialRes.data.content, rating: testimonialRes.data.rating });
@@ -461,7 +471,9 @@ const DashboardPage = () => {
                     {(() => {
                         const userRes = JSON.parse(localStorage.getItem('user'));
                         const isAdmin = userRes?.username === 'admin' || userRes?.role === 'admin';
-                        const accessibleMenus = userProfile?.accessible_menus || [];
+                        const accessibleMenus = Array.isArray(userProfile?.accessible_menus)
+                            ? userProfile.accessible_menus
+                            : (userRes?.accessible_menus || []);
                         // Helper to check if user has custom role access OR if it's a default menu (for now let's make it strict per user request)
                         const hasAccess = (menuKey) => isAdmin || accessibleMenus.includes(menuKey) || accessibleMenus.includes('*');
                         const canAccessLandingPage = isAdmin || userProfile?.is_verified_member || userRes?.is_verified_member || userProfile?.role === 'seller' || userRes?.role === 'seller' || hasAccess('landing_page_builder');
@@ -695,7 +707,7 @@ const DashboardPage = () => {
                 {(() => {
                     const userRes = JSON.parse(localStorage.getItem('user'));
                     const isAdmin = userRes?.username === 'admin' || userRes?.role === 'admin' || userRes?.profile?.role === 'admin' || userProfile?.role === 'admin' || userRes?.is_staff;
-                    const accessibleMenus = (userProfile?.accessible_menus && userProfile.accessible_menus.length > 0)
+                    const accessibleMenus = Array.isArray(userProfile?.accessible_menus)
                         ? userProfile.accessible_menus
                         : (userRes?.accessible_menus || []);
                     const hasAccess = (menuKey) => isAdmin || accessibleMenus.includes(menuKey) || accessibleMenus.includes('*');

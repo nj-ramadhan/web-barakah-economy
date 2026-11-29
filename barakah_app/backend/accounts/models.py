@@ -184,6 +184,11 @@ class User(AbstractUser):
             for role in active_roles:
                 if role.accessible_menus and (menu_key in role.accessible_menus or '*' in role.accessible_menus):
                     return True
+
+            if menu_key == 'digital_invitations':
+                ref_manager = getattr(self, 'invitation_referrals', None)
+                if ref_manager is not None and hasattr(ref_manager, 'filter') and ref_manager.filter(is_active=True).exists():
+                    return True
         except Exception as e:
             import traceback
             logger.error(f"Error in has_menu_access for {self.username}: {str(e)}\n{traceback.format_exc()}")
@@ -205,6 +210,10 @@ class User(AbstractUser):
                         menus.update(r.accessible_menus or [])
                 else:
                     logger.warning(f"User {self.username} custom_roles in get_all_accessible_menus has no .filter()")
+
+            ref_manager = getattr(self, 'invitation_referrals', None)
+            if ref_manager is not None and hasattr(ref_manager, 'filter') and ref_manager.filter(is_active=True).exists():
+                menus.add('digital_invitations')
         except Exception as e:
             import traceback
             logger.error(f"Error in get_all_accessible_menus for {self.username}: {str(e)}\n{traceback.format_exc()}")

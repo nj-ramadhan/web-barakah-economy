@@ -51,6 +51,11 @@ class ProfileViewSet(viewsets.ModelViewSet):
     serializer_class = ProfileSerializer
     lookup_field = 'user_id'
 
+    def retrieve(self, request, *args, **kwargs):
+        if request.user.is_authenticated and str(kwargs.get('user_id')) == str(request.user.id):
+            Profile.objects.get_or_create(user=request.user)
+        return super().retrieve(request, *args, **kwargs)
+
     def perform_update(self, serializer):
         profile = serializer.save()
         profile.check_auto_roles()

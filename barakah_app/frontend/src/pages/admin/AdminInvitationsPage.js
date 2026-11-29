@@ -940,7 +940,7 @@ const AdminInvitationsPage = () => {
                                             {editingReferrerId ? 'Edit PIC / Kode Referral' : 'Tautkan User sebagai PIC / Referral'}
                                         </h3>
                                         <p className="text-[11px] text-slate-500">
-                                            Setiap PIC memiliki link referral unik (<span className="font-mono">/undangan?ref=kode</span>) yang mengarahkan tombol pesan ke WhatsApp PIC tersebut.
+                                            Setiap PIC memiliki link referral unik (<span className="font-mono">/undangan?ref=kode</span>) yang mengarahkan tombol pesan ke WhatsApp PIC tersebut, dan user PIC aktif otomatis mendapat akses menu <span className="font-semibold text-slate-700">Undangan Digital &amp; Template</span> di Dashboard-nya.
                                         </p>
                                     </div>
                                     {editingReferrerId && (

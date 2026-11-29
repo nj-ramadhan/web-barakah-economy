@@ -227,3 +227,38 @@ class DigitalInvitationApiTest(TestCase):
         self.assertEqual(res_with_ref.data['active_contact']['source'], 'referral')
         self.assertEqual(res_with_ref.data['active_contact']['whatsapp_number'], '6285566778899')
         self.assertEqual(res_with_ref.data['active_contact']['pic_name'], 'Galang Studio')
+
+    def test_active_pic_automatically_gets_digital_invitation_menu_access(self):
+        from .models import InvitationReferrer
+        pic_user = User.objects.create_user(
+            username='pic_only_user',
+            email='piconly@example.com',
+            password='password123',
+            role='user',
+        )
+        self.assertNotIn('digital_invitations', pic_user.get_all_accessible_menus())
+        self.client.force_authenticate(user=pic_user)
+        self.assertEqual(self.client.get('/api/invitations/templates/').status_code, 403)
+
+        # Link user as active PIC
+        pic_ref = InvitationReferrer.objects.create(
+            user=pic_user,
+            ref_code='pic-auto',
+            display_name='PIC Otomatis',
+            whatsapp_number='628123400001',
+            is_active=True,
+        )
+        self.assertTrue(pic_user.has_menu_access('digital_invitations'))
+        self.assertIn('digital_invitations', pic_user.get_all_accessible_menus())
+        self.assertEqual(self.client.get('/api/invitations/templates/').status_code, 200)
+
+        # Profile endpoint also auto-creates Profile and returns digital_invitations in accessible_menus
+        res_profile = self.client.get(f'/api/profiles/{pic_user.id}/')
+        self.assertEqual(res_profile.status_code, 200)
+        self.assertIn('digital_invitations', res_profile.data['accessible_menus'])
+
+        # Deactivating PIC revokes access when user has no role granting it
+        pic_ref.is_active = False
+        pic_ref.save()
+        self.assertFalse(pic_user.has_menu_access('digital_invitations'))
+        self.assertEqual(self.client.get('/api/invitations/templates/').status_code, 403)
