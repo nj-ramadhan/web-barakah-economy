@@ -337,7 +337,7 @@ const AdminInvitationsPage = () => {
             }
         }, 260);
         return () => clearTimeout(timer);
-    }, [userSearchQuery, activeTab]);
+    }, [userSearchQuery, activeTab, accessInfo.is_full_admin]);
 
     const applyUserToReferrer = (u, overwriteAll = true) => {
         if (!u) {
