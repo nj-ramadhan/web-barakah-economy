@@ -73,6 +73,10 @@ const AdminInvitationsPage = () => {
     const [savingLanding, setSavingLanding] = useState(false);
     const [referrers, setReferrers] = useState([]);
     const [eligibleUsers, setEligibleUsers] = useState([]);
+    const [userSearchQuery, setUserSearchQuery] = useState('');
+    const [searchingUsers, setSearchingUsers] = useState(false);
+    const [showUserPicker, setShowUserPicker] = useState(false);
+    const [selectedUserObj, setSelectedUserObj] = useState(null);
     const [editingReferrerId, setEditingReferrerId] = useState(null);
     const [referrerForm, setReferrerForm] = useState({
         user: '',
@@ -196,14 +200,16 @@ const AdminInvitationsPage = () => {
     };
 
     const handleUploadGlobalAsset = async (e, category) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
+        const files = Array.from(e.target.files || []);
+        if (files.length === 0) return;
         setUploadingAsset(true);
         try {
-            await uploadInvitationAsset(file, file.name.replace(/\.[^.]+$/, ''), category);
+            for (const file of files) {
+                await uploadInvitationAsset(file, file.name.replace(/\.[^.]+$/, ''), category);
+            }
             loadAll();
         } catch {
-            alert('Gagal mengunggah aset.');
+            alert('Sebagian atau seluruh aset gagal diunggah.');
         } finally {
             setUploadingAsset(false);
             e.target.value = '';
@@ -230,18 +236,41 @@ const AdminInvitationsPage = () => {
         }
     };
 
-    const handleSelectUserForReferrer = (userId) => {
-        const u = eligibleUsers.find((item) => String(item.id) === String(userId));
+    useEffect(() => {
+        if (activeTab !== 'landing') return;
+        const timer = setTimeout(async () => {
+            setSearchingUsers(true);
+            try {
+                const res = await getInvitationEligibleUsers(userSearchQuery.trim());
+                setEligibleUsers(res.data || []);
+            } catch {
+                // ignore
+            } finally {
+                setSearchingUsers(false);
+            }
+        }, 260);
+        return () => clearTimeout(timer);
+    }, [userSearchQuery, activeTab]);
+
+    const applyUserToReferrer = (u, overwriteAll = true) => {
         if (!u) {
+            setSelectedUserObj(null);
             setReferrerForm((p) => ({ ...p, user: '' }));
             return;
         }
+        setSelectedUserObj(u);
+        setShowUserPicker(false);
         setReferrerForm((p) => ({
             ...p,
             user: u.id,
-            ref_code: editingReferrerId ? p.ref_code : u.username.toLowerCase().replace(/[^a-z0-9-]/g, '-'),
-            display_name: p.display_name || u.name_full || u.username,
-            whatsapp_number: p.whatsapp_number || u.phone || '',
+            ref_code: editingReferrerId && !overwriteAll
+                ? p.ref_code
+                : (u.username || '').toLowerCase().replace(/[^a-z0-9-]/g, '-'),
+            display_name: overwriteAll ? (u.name_full || u.username) : (p.display_name || u.name_full || u.username),
+            whatsapp_number: overwriteAll ? (u.phone || u.whatsapp_normalized || '') : (p.whatsapp_number || u.phone || ''),
+            role_title: overwriteAll && u.role_names?.length
+                ? u.role_names[0]
+                : (p.role_title || 'Desainer & PIC Undangan'),
         }));
     };
 
@@ -259,6 +288,8 @@ const AdminInvitationsPage = () => {
                 await createInvitationReferrer(payload);
             }
             setEditingReferrerId(null);
+            setSelectedUserObj(null);
+            setUserSearchQuery('');
             setReferrerForm({
                 user: '',
                 ref_code: '',
@@ -278,6 +309,10 @@ const AdminInvitationsPage = () => {
 
     const handleEditReferrer = (refItem) => {
         setEditingReferrerId(refItem.id);
+        const matched = eligibleUsers.find((u) => String(u.id) === String(refItem.user));
+        setSelectedUserObj(
+            matched || (refItem.user ? { id: refItem.user, username: refItem.user_username, email: refItem.user_email, name_full: refItem.display_name, phone: refItem.whatsapp_number } : null)
+        );
         setReferrerForm({
             user: refItem.user || '',
             ref_code: refItem.ref_code || '',
@@ -641,16 +676,20 @@ const AdminInvitationsPage = () => {
                             </div>
                             <div className="flex flex-wrap gap-2 text-xs font-bold">
                                 <label className="px-3 py-2 rounded-xl bg-emerald-700 text-white cursor-pointer hover:bg-emerald-800">
-                                    + Upload Ornamen
-                                    <input type="file" accept="image/*" className="hidden" onChange={(e) => handleUploadGlobalAsset(e, 'ornament')} />
+                                    + Upload Ornamen (Banyak)
+                                    <input type="file" multiple accept="image/*" className="hidden" onChange={(e) => handleUploadGlobalAsset(e, 'ornament')} />
+                                </label>
+                                <label className="px-3 py-2 rounded-xl bg-indigo-700 text-white cursor-pointer hover:bg-indigo-800">
+                                    + Upload Bingkai / Frame
+                                    <input type="file" multiple accept="image/*" className="hidden" onChange={(e) => handleUploadGlobalAsset(e, 'frame')} />
                                 </label>
                                 <label className="px-3 py-2 rounded-xl bg-slate-800 text-white cursor-pointer hover:bg-slate-900">
                                     + Upload Background
-                                    <input type="file" accept="image/*" className="hidden" onChange={(e) => handleUploadGlobalAsset(e, 'background')} />
+                                    <input type="file" multiple accept="image/*" className="hidden" onChange={(e) => handleUploadGlobalAsset(e, 'background')} />
                                 </label>
                                 <label className="px-3 py-2 rounded-xl bg-amber-600 text-white cursor-pointer hover:bg-amber-700">
                                     + Upload Audio MP3
-                                    <input type="file" accept="audio/*" className="hidden" onChange={(e) => handleUploadGlobalAsset(e, 'music')} />
+                                    <input type="file" multiple accept="audio/*" className="hidden" onChange={(e) => handleUploadGlobalAsset(e, 'music')} />
                                 </label>
                             </div>
                         </div>
@@ -920,20 +959,102 @@ const AdminInvitationsPage = () => {
                                 </div>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    <div className="sm:col-span-2">
-                                        <label className="block font-bold text-slate-700 mb-1">Pilih Akun User yang Ditugaskan (Opsional)</label>
-                                        <select
-                                            value={referrerForm.user || ''}
-                                            onChange={(e) => handleSelectUserForReferrer(e.target.value)}
-                                            className="w-full px-3 py-2 border border-slate-300 rounded-xl"
-                                        >
-                                            <option value="">-- Pilih User (atau isi manual di bawah) --</option>
-                                            {eligibleUsers.map((u) => (
-                                                <option key={u.id} value={u.id}>
-                                                    {u.name_full} (@{u.username}){u.has_invitation_access ? ' [Akses Undangan]' : ''} {u.phone ? `- ${u.phone}` : ''}
-                                                </option>
-                                            ))}
-                                        </select>
+                                    <div className="sm:col-span-2 space-y-2">
+                                        <label className="block font-bold text-slate-700">Cari &amp; Pilih Akun User sebagai PIC (Otomatis Ambil Data User)</label>
+
+                                        {selectedUserObj && (
+                                            <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2">
+                                                <div className="min-w-0">
+                                                    <div className="font-bold text-emerald-950 truncate">
+                                                        {selectedUserObj.name_full || selectedUserObj.username}{' '}
+                                                        <span className="font-mono text-[11px] text-emerald-700">@{selectedUserObj.username}</span>
+                                                    </div>
+                                                    <div className="text-[11px] text-emerald-800 truncate">
+                                                        {selectedUserObj.phone || 'No. HP belum diisi'} {selectedUserObj.email ? `• ${selectedUserObj.email}` : ''}
+                                                    </div>
+                                                </div>
+                                                <div className="flex items-center gap-1.5 shrink-0">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => applyUserToReferrer(selectedUserObj, true)}
+                                                        className="px-2.5 py-1 rounded-lg bg-emerald-700 text-white text-[10px] font-bold hover:bg-emerald-800"
+                                                    >
+                                                        Tarik Ulang Data
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => applyUserToReferrer(null)}
+                                                        className="px-2 py-1 rounded-lg border border-red-200 bg-white text-red-600 text-[10px] font-bold"
+                                                    >
+                                                        Lepas
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        <div className="relative">
+                                            <span className="material-icons text-slate-400 text-base absolute left-3 top-2">search</span>
+                                            <input
+                                                type="text"
+                                                value={userSearchQuery}
+                                                onFocus={() => setShowUserPicker(true)}
+                                                onChange={(e) => {
+                                                    setUserSearchQuery(e.target.value);
+                                                    setShowUserPicker(true);
+                                                }}
+                                                placeholder="Ketik nama, @username, email, atau no. HP user..."
+                                                className="w-full pl-9 pr-16 py-2 border border-slate-300 rounded-xl"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowUserPicker((v) => !v)}
+                                                className="absolute right-2 top-1.5 px-2 py-0.5 rounded-lg bg-slate-100 text-[10px] font-bold text-slate-600 hover:bg-slate-200"
+                                            >
+                                                {showUserPicker ? 'Tutup' : 'Pilih'}
+                                            </button>
+
+                                            {showUserPicker && (
+                                                <div className="mt-1.5 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg divide-y divide-slate-100 z-20">
+                                                    {searchingUsers ? (
+                                                        <div className="p-3 text-center text-slate-400">Mencari user...</div>
+                                                    ) : eligibleUsers.length === 0 ? (
+                                                        <div className="p-3 text-center text-slate-400">User tidak ditemukan. Anda tetap bisa isi manual di bawah.</div>
+                                                    ) : (
+                                                        eligibleUsers.map((u) => (
+                                                            <button
+                                                                key={u.id}
+                                                                type="button"
+                                                                onClick={() => applyUserToReferrer(u, true)}
+                                                                className="w-full p-2.5 text-left hover:bg-emerald-50 flex items-center justify-between gap-2 transition"
+                                                            >
+                                                                <div className="min-w-0">
+                                                                    <div className="font-bold text-slate-900 truncate flex items-center gap-1.5 flex-wrap">
+                                                                        <span>{u.name_full}</span>
+                                                                        <span className="font-mono text-[11px] text-slate-500">@{u.username}</span>
+                                                                        {u.has_invitation_access && (
+                                                                            <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-extrabold">
+                                                                                Akses Undangan
+                                                                            </span>
+                                                                        )}
+                                                                        {u.role_names?.map((rn) => (
+                                                                            <span key={rn} className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-bold">
+                                                                                {rn}
+                                                                            </span>
+                                                                        ))}
+                                                                    </div>
+                                                                    <div className="text-[11px] text-slate-500 truncate">
+                                                                        {u.phone || 'Belum ada No. HP'} {u.email ? `• ${u.email}` : ''}
+                                                                    </div>
+                                                                </div>
+                                                                <span className="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-bold shrink-0">
+                                                                    Pilih &amp; Ambil Data
+                                                                </span>
+                                                            </button>
+                                                        ))
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
                                     <div>
                                         <label className="block font-bold text-slate-700 mb-1">Kode Referral (?ref=)</label>

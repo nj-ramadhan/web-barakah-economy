@@ -313,7 +313,8 @@ class InvitationReferrerViewSet(viewsets.ModelViewSet):
                 | Q(email__icontains=q)
                 | Q(phone__icontains=q)
                 | Q(profile__name_full__icontains=q)
-            )
+                | Q(profile__nickname__icontains=q)
+            ).distinct()
         results = []
         for u in users[:60]:
             profile = getattr(u, 'profile', None)
@@ -323,15 +324,27 @@ class InvitationReferrerViewSet(viewsets.ModelViewSet):
                 or getattr(u, 'role', '') == 'admin'
                 or (hasattr(u, 'has_menu_access') and (u.has_menu_access('digital_invitations') or u.has_menu_access('*')))
             )
+            raw_phone = u.phone or (getattr(profile, 'phone', '') if profile else '') or ''
+            role_names = [r.name for r in u.custom_roles.filter(is_active=True)]
+            pic_url = ''
+            if profile and getattr(profile, 'picture', None):
+                try:
+                    pic_url = profile.picture.url
+                except Exception:
+                    pic_url = ''
             results.append({
                 'id': u.id,
                 'username': u.username,
+                'email': u.email or '',
                 'name_full': (getattr(profile, 'name_full', '') if profile else '') or u.username,
-                'phone': u.phone or (getattr(profile, 'phone', '') if profile else '') or '',
+                'phone': raw_phone,
+                'whatsapp_normalized': normalize_wa_number(raw_phone),
                 'role': u.role,
+                'role_names': role_names,
+                'picture': pic_url,
                 'has_invitation_access': has_inv_access,
             })
-        results.sort(key=lambda item: (not item['has_invitation_access'], item['username'].lower()))
+        results.sort(key=lambda item: (not item['has_invitation_access'], item['name_full'].lower()))
         return Response(results)
 
 

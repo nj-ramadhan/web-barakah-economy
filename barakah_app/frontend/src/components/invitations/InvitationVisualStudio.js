@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import InvitationCanvasRenderer from './InvitationCanvasRenderer';
 import {
-    BUILTIN_ORNAMENTS,
     DEFAULT_CLIENT_DATA,
     DYNAMIC_TOKENS,
     GOOGLE_FONT_OPTIONS,
@@ -11,6 +10,10 @@ import {
     createDefaultLayer,
     createEmptySection,
 } from './invitationDefaults';
+import {
+    STUDIO_ASSET_CATEGORIES,
+    STUDIO_BUILTIN_ASSETS,
+} from './invitationAssetsLibrary';
 import {
     getInvitationAssets,
     uploadInvitationAsset,
@@ -66,6 +69,7 @@ const InvitationVisualStudio = ({
 
     const [assets, setAssets] = useState([]);
     const [assetCategory, setAssetCategory] = useState('all');
+    const [builtinCat, setBuiltinCat] = useState('all');
     const [uploadingAsset, setUploadingAsset] = useState(false);
 
     useEffect(() => {
@@ -271,17 +275,23 @@ const InvitationVisualStudio = ({
     };
 
     const handleAssetUpload = async (e, category = 'ornament') => {
-        const file = e.target.files?.[0];
-        if (!file) return;
+        const files = Array.from(e.target.files || []);
+        if (files.length === 0) return;
         setUploadingAsset(true);
         try {
-            const res = await uploadInvitationAsset(file, file.name.replace(/\.[^.]+$/, ''), category);
+            let lastMusic = null;
+            for (const file of files) {
+                const res = await uploadInvitationAsset(file, file.name.replace(/\.[^.]+$/, ''), category);
+                if (category === 'music' && res.data?.file_url) {
+                    lastMusic = res.data;
+                }
+            }
             await loadAssets();
-            if (category === 'music' && res.data?.file_url) {
-                updateMusic({ url: res.data.file_url, title: res.data.name, enabled: true });
+            if (lastMusic) {
+                updateMusic({ url: lastMusic.file_url, title: lastMusic.name, enabled: true });
             }
         } catch (err) {
-            alert('Gagal mengunggah aset template.');
+            alert('Sebagian atau seluruh aset template gagal diunggah.');
         } finally {
             setUploadingAsset(false);
             e.target.value = '';
@@ -415,32 +425,72 @@ const InvitationVisualStudio = ({
                                 </div>
 
                                 <div>
-                                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
-                                        Ornamen Siap Pakai (Drag / Klik)
-                                    </p>
+                                    <div className="flex items-center justify-between mb-2">
+                                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                            Pustaka Aset Studio ({STUDIO_BUILTIN_ASSETS.length})
+                                        </p>
+                                    </div>
+                                    <div className="flex flex-wrap gap-1 mb-2">
+                                        {STUDIO_ASSET_CATEGORIES.map((c) => (
+                                            <button
+                                                key={c.key}
+                                                type="button"
+                                                onClick={() => setBuiltinCat(c.key)}
+                                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition ${builtinCat === c.key ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300'}`}
+                                            >
+                                                {c.label}
+                                            </button>
+                                        ))}
+                                    </div>
                                     <div className="grid grid-cols-3 gap-2">
-                                        {BUILTIN_ORNAMENTS.map((orn) => (
+                                        {STUDIO_BUILTIN_ASSETS.filter((a) => builtinCat === 'all' || a.category === builtinCat).map((orn) => (
                                             <div
                                                 key={orn.id}
                                                 draggable
                                                 onDragStart={(e) => {
                                                     e.dataTransfer.setData(
                                                         'application/x-invitation-layer',
-                                                        JSON.stringify({ type: 'image', extra: { name: orn.name, src: orn.src, w: 34, h: 20 } })
+                                                        JSON.stringify({
+                                                            type: 'image',
+                                                            extra: {
+                                                                name: orn.name,
+                                                                src: orn.src,
+                                                                w: orn.defaultW || 34,
+                                                                h: orn.defaultH || 20,
+                                                            },
+                                                        })
                                                     );
                                                 }}
-                                                onClick={() =>
-                                                    addLayerToSection(activeSection?.id, 'image', {
-                                                        name: orn.name,
-                                                        src: orn.src,
-                                                        w: 34,
-                                                        h: 20,
-                                                    })
-                                                }
                                                 title={orn.name}
-                                                className="aspect-square p-1.5 rounded-xl border border-slate-200 hover:border-emerald-500 bg-slate-50 cursor-grab flex items-center justify-center"
+                                                className="group relative aspect-square p-1.5 rounded-xl border border-slate-200 hover:border-emerald-500 bg-slate-50 cursor-grab flex items-center justify-center overflow-hidden"
                                             >
                                                 <img src={orn.src} alt={orn.name} className="w-full h-full object-contain pointer-events-none" />
+                                                <div className="absolute inset-x-0 bottom-0 bg-black/75 text-white p-1 flex flex-col gap-0.5 opacity-0 group-hover:opacity-100 transition text-[9px] text-center">
+                                                    {orn.category === 'background' && activeSection ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => updateSection(activeSection.id, { bgImage: orn.src, bgOverlay: 0.15 })}
+                                                            className="font-bold text-amber-300 hover:underline"
+                                                        >
+                                                            Set BG Blok
+                                                        </button>
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                addLayerToSection(activeSection?.id, 'image', {
+                                                                    name: orn.name,
+                                                                    src: orn.src,
+                                                                    w: orn.defaultW || 34,
+                                                                    h: orn.defaultH || 20,
+                                                                })
+                                                            }
+                                                            className="font-bold text-emerald-300 hover:underline"
+                                                        >
+                                                            + Tambah
+                                                        </button>
+                                                    )}
+                                                </div>
                                             </div>
                                         ))}
                                     </div>
@@ -568,21 +618,25 @@ const InvitationVisualStudio = ({
                         {leftTab === 'assets' && (
                             <div className="space-y-3">
                                 <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2">
-                                    <p className="text-xs font-bold text-emerald-900">Upload Aset Template</p>
+                                    <p className="text-xs font-bold text-emerald-900">Upload Aset Sendiri (Multi-File)</p>
                                     <div className="grid grid-cols-2 gap-1.5">
                                         <label className="px-2 py-1.5 rounded-lg bg-emerald-700 text-white text-[11px] font-semibold text-center cursor-pointer hover:bg-emerald-800">
-                                            + Ornamen/Img
-                                            <input type="file" accept="image/*" className="hidden" onChange={(e) => handleAssetUpload(e, 'ornament')} />
+                                            + Ornamen/PNG
+                                            <input type="file" multiple accept="image/*" className="hidden" onChange={(e) => handleAssetUpload(e, 'ornament')} />
+                                        </label>
+                                        <label className="px-2 py-1.5 rounded-lg bg-indigo-700 text-white text-[11px] font-semibold text-center cursor-pointer hover:bg-indigo-800">
+                                            + Bingkai/Frame
+                                            <input type="file" multiple accept="image/*" className="hidden" onChange={(e) => handleAssetUpload(e, 'frame')} />
                                         </label>
                                         <label className="px-2 py-1.5 rounded-lg bg-slate-800 text-white text-[11px] font-semibold text-center cursor-pointer hover:bg-slate-900">
                                             + Background
-                                            <input type="file" accept="image/*" className="hidden" onChange={(e) => handleAssetUpload(e, 'background')} />
+                                            <input type="file" multiple accept="image/*" className="hidden" onChange={(e) => handleAssetUpload(e, 'background')} />
+                                        </label>
+                                        <label className="px-2 py-1.5 rounded-lg bg-amber-600 text-white text-[11px] font-semibold text-center cursor-pointer hover:bg-amber-700">
+                                            + Musik MP3
+                                            <input type="file" multiple accept="audio/*" className="hidden" onChange={(e) => handleAssetUpload(e, 'music')} />
                                         </label>
                                     </div>
-                                    <label className="block px-2 py-1.5 rounded-lg bg-amber-600 text-white text-[11px] font-semibold text-center cursor-pointer hover:bg-amber-700">
-                                        + Upload Musik MP3 (BGM)
-                                        <input type="file" accept="audio/*" className="hidden" onChange={(e) => handleAssetUpload(e, 'music')} />
-                                    </label>
                                     {uploadingAsset && <p className="text-[11px] text-emerald-700 font-medium">Mengunggah file...</p>}
                                 </div>
 
@@ -930,6 +984,45 @@ const InvitationVisualStudio = ({
 
                                 {activeLayer.type === 'image' && (
                                     <div className="space-y-3 pt-2 border-t">
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() => handleUpdateLayer(activeSection.id, activeLayer.id, { flipX: !activeLayer.flipX })}
+                                                className={`py-1.5 px-2 rounded-lg border font-semibold flex items-center justify-center gap-1 ${activeLayer.flipX ? 'bg-emerald-50 border-emerald-500 text-emerald-800' : 'border-slate-200 text-slate-600'}`}
+                                            >
+                                                <span className="material-icons text-sm">flip</span> Balik Horizontal
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleUpdateLayer(activeSection.id, activeLayer.id, { flipY: !activeLayer.flipY })}
+                                                className={`py-1.5 px-2 rounded-lg border font-semibold flex items-center justify-center gap-1 ${activeLayer.flipY ? 'bg-emerald-50 border-emerald-500 text-emerald-800' : 'border-slate-200 text-slate-600'}`}
+                                            >
+                                                <span className="material-icons text-sm rotate-90">flip</span> Balik Vertikal
+                                            </button>
+                                        </div>
+
+                                        <div>
+                                            <label className="block text-[10px] font-semibold text-slate-500 mb-1">Posisikan Cepat ke Sudut / Tengah</label>
+                                            <div className="grid grid-cols-5 gap-1 text-[10px] font-bold">
+                                                {[
+                                                    { label: 'Kiri Atas', x: 2, y: 2 },
+                                                    { label: 'Kanan Atas', x: Math.max(0, 98 - (activeLayer.w || 30)), y: 2 },
+                                                    { label: 'Tengah', x: Math.max(0, 50 - (activeLayer.w || 30) / 2), y: Math.max(0, 50 - (activeLayer.h || 20) / 2) },
+                                                    { label: 'Kiri Bwh', x: 2, y: Math.max(0, 98 - (activeLayer.h || 20)) },
+                                                    { label: 'Knn Bwh', x: Math.max(0, 98 - (activeLayer.w || 30)), y: Math.max(0, 98 - (activeLayer.h || 20)) },
+                                                ].map((pos) => (
+                                                    <button
+                                                        key={pos.label}
+                                                        type="button"
+                                                        onClick={() => handleUpdateLayer(activeSection.id, activeLayer.id, { x: Number(pos.x.toFixed(1)), y: Number(pos.y.toFixed(1)) })}
+                                                        className="py-1 px-1 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700"
+                                                    >
+                                                        {pos.label}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+
                                         <label className="block px-3 py-2 rounded-xl bg-emerald-700 text-white text-center font-semibold cursor-pointer hover:bg-emerald-800">
                                             Upload Gambar / Ornamen Baru
                                             <input
@@ -943,17 +1036,38 @@ const InvitationVisualStudio = ({
                                                 }
                                             />
                                         </label>
-                                        <div>
-                                            <label className="block text-[11px] text-slate-500">Mode Fit Gambar</label>
-                                            <select
-                                                value={activeLayer.style?.objectFit || 'contain'}
-                                                onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { objectFit: e.target.value })}
-                                                className="w-full px-2 py-1 border rounded-lg"
-                                            >
-                                                <option value="contain">Contain (Ornamen Utuh)</option>
-                                                <option value="cover">Cover (Penuh)</option>
-                                            </select>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <div>
+                                                <label className="block text-[11px] text-slate-500">Mode Fit Gambar</label>
+                                                <select
+                                                    value={activeLayer.style?.objectFit || 'contain'}
+                                                    onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { objectFit: e.target.value })}
+                                                    className="w-full px-2 py-1 border rounded-lg"
+                                                >
+                                                    <option value="contain">Contain (Ornamen Utuh)</option>
+                                                    <option value="cover">Cover (Penuh)</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] text-slate-500">Radius Sudut (px)</label>
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    max="120"
+                                                    value={activeLayer.style?.borderRadius ?? 0}
+                                                    onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { borderRadius: Number(e.target.value) })}
+                                                    className="w-full px-2 py-1 border rounded-lg"
+                                                />
+                                            </div>
                                         </div>
+                                        <label className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
+                                            <span>Efek Bayangan (Drop Shadow)</span>
+                                            <input
+                                                type="checkbox"
+                                                checked={Boolean(activeLayer.style?.shadow)}
+                                                onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { shadow: e.target.checked })}
+                                            />
+                                        </label>
                                     </div>
                                 )}
 

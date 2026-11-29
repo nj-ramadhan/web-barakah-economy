@@ -419,9 +419,10 @@ const InvitationCanvasRenderer = ({
                     top: `${layer.y ?? 10}%`,
                     width: `${layer.w ?? 30}%`,
                     height: `${layer.h ?? 20}%`,
-                    transform: `rotate(${layer.rotation || 0}deg)`,
+                    transform: `rotate(${layer.rotation || 0}deg) scaleX(${layer.flipX ? -1 : 1}) scaleY(${layer.flipY ? -1 : 1})`,
                     opacity: layer.opacity ?? 1,
                     zIndex: layer.zIndex || 10,
+                    filter: st.shadow ? 'drop-shadow(0 6px 12px rgba(0,0,0,0.28))' : undefined,
                     outline: isSelected ? '2px solid #10b981' : mode === 'studio' ? '1px dashed transparent' : 'none',
                 }}
             >

@@ -187,6 +187,11 @@ class DigitalInvitationApiTest(TestCase):
         self.assertEqual(res_set.data['default_whatsapp'], '6281111222333')
         self.assertEqual(res_set.data['music_url'], '/media/invitations/music/sample.mp3')
 
+        # Search eligible users for PIC selection
+        res_search = self.client.get('/api/invitations/referrers/eligible_users/?q=designer1')
+        self.assertEqual(res_search.status_code, 200)
+        self.assertTrue(any(u['username'] == 'designer1' for u in res_search.data))
+
         # Designer (role with digital_invitations) registers a referrer PIC
         self.client.force_authenticate(user=self.designer)
         res_ref = self.client.post(
