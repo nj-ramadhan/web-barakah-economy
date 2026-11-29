@@ -173,11 +173,19 @@ class DigitalInvitationApiTest(TestCase):
         self.client.force_authenticate(user=self.admin)
         res_set = self.client.put(
             '/api/invitations/landing-settings/',
-            {'default_whatsapp': '081111222333', 'default_pic_name': 'CS Pusat'},
+            {
+                'default_whatsapp': '081111222333',
+                'default_pic_name': 'CS Pusat',
+                'music_enabled': True,
+                'music_autoplay': True,
+                'music_url': '/media/invitations/music/sample.mp3',
+                'music_title': 'Instrumental Syahdu',
+            },
             format='json',
         )
         self.assertEqual(res_set.status_code, 200)
         self.assertEqual(res_set.data['default_whatsapp'], '6281111222333')
+        self.assertEqual(res_set.data['music_url'], '/media/invitations/music/sample.mp3')
 
         # Designer (role with digital_invitations) registers a referrer PIC
         self.client.force_authenticate(user=self.designer)

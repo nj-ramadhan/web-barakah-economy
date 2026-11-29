@@ -59,6 +59,7 @@ const InvitationVisualStudio = ({
     const [selectedSectionId, setSelectedSectionId] = useState(design.sections?.[0]?.id || null);
     const [selectedLayerId, setSelectedLayerId] = useState(null);
     const [inspectorMode, setInspectorMode] = useState('section'); // 'theme' | 'section' | 'layer'
+    const [sectionInspectorTab, setSectionInspectorTab] = useState('content'); // 'content' | 'design'
     const [zoom, setZoom] = useState(0.95);
     const [snapEnabled, setSnapEnabled] = useState(true);
     const [dragSectionIdx, setDragSectionIdx] = useState(null);
@@ -1055,193 +1056,1211 @@ const InvitationVisualStudio = ({
                         )}
 
                         {/* SECTION INSPECTOR */}
-                        {inspectorMode === 'section' && activeSection && (
+                        {inspectorMode === 'section' && activeSection && (() => {
+                            const cfg = activeSection.config || {};
+                            const secId = activeSection.id;
+                            return (
                             <>
-                                <div>
-                                    <label className="block font-semibold text-slate-600 mb-1">Label Blok</label>
-                                    <input
-                                        type="text"
-                                        value={activeSection.label || ''}
-                                        onChange={(e) => updateSection(activeSection.id, { label: e.target.value })}
-                                        className="w-full px-2.5 py-1.5 border rounded-lg"
-                                    />
+                                {/* Sub-tabs: Konten & Daftar vs Desain & Background */}
+                                <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl">
+                                    <button
+                                        type="button"
+                                        onClick={() => setSectionInspectorTab('content')}
+                                        className={`py-1.5 rounded-lg text-[11px] font-bold transition ${sectionInspectorTab === 'content' ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-500'}`}
+                                    >
+                                        Konten &amp; Daftar
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setSectionInspectorTab('design')}
+                                        className={`py-1.5 rounded-lg text-[11px] font-bold transition ${sectionInspectorTab === 'design' ? 'bg-white text-emerald-800 shadow-sm' : 'text-slate-500'}`}
+                                    >
+                                        Desain &amp; Background
+                                    </button>
                                 </div>
 
-                                <div className="grid grid-cols-2 gap-2">
-                                    <div>
-                                        <label className="block text-[11px] text-slate-500">Tinggi Minimum (px)</label>
-                                        <input
-                                            type="number"
-                                            value={activeSection.minHeight || 300}
-                                            onChange={(e) => updateSection(activeSection.id, { minHeight: Number(e.target.value) })}
-                                            className="w-full px-2 py-1 border rounded-lg"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="block text-[11px] text-slate-500">Padding Atas/Bawah</label>
-                                        <input
-                                            type="number"
-                                            value={activeSection.paddingY ?? 44}
-                                            onChange={(e) => updateSection(activeSection.id, { paddingY: Number(e.target.value) })}
-                                            className="w-full px-2 py-1 border rounded-lg"
-                                        />
-                                    </div>
-                                </div>
-
-                                <div className="grid grid-cols-2 gap-2">
-                                    <div>
-                                        <label className="block text-[11px] text-slate-500">Warna Background</label>
-                                        <div className="flex gap-1">
+                                {sectionInspectorTab === 'design' && (
+                                    <div className="space-y-3">
+                                        <div className="flex items-center justify-between">
+                                            <span className="font-semibold text-slate-600">Tampilkan Blok Ini</span>
                                             <input
-                                                type="color"
-                                                value={activeSection.bgColor || design.theme.bgColor}
-                                                onChange={(e) => updateSection(activeSection.id, { bgColor: e.target.value })}
-                                                className="w-full h-8 border rounded"
+                                                type="checkbox"
+                                                checked={activeSection.visible !== false}
+                                                onChange={(e) => updateSection(secId, { visible: e.target.checked })}
                                             />
-                                            {activeSection.bgColor && (
+                                        </div>
+
+                                        <div>
+                                            <label className="block font-semibold text-slate-600 mb-1">Label Blok</label>
+                                            <input
+                                                type="text"
+                                                value={activeSection.label || ''}
+                                                onChange={(e) => updateSection(secId, { label: e.target.value })}
+                                                className="w-full px-2.5 py-1.5 border rounded-lg"
+                                            />
+                                        </div>
+
+                                        <div className="grid grid-cols-3 gap-1.5">
+                                            {[
+                                                { key: 'left', icon: 'format_align_left', label: 'Kiri' },
+                                                { key: 'center', icon: 'format_align_center', label: 'Tengah' },
+                                                { key: 'right', icon: 'format_align_right', label: 'Kanan' },
+                                            ].map((al) => (
                                                 <button
+                                                    key={al.key}
                                                     type="button"
-                                                    onClick={() => updateSection(activeSection.id, { bgColor: '' })}
-                                                    className="px-1.5 text-[10px] border rounded"
+                                                    onClick={() => updateSection(secId, { align: al.key })}
+                                                    className={`py-1.5 rounded-lg border flex items-center justify-center gap-1 text-[11px] font-semibold ${(activeSection.align || 'center') === al.key ? 'bg-emerald-50 border-emerald-500 text-emerald-800' : 'border-slate-200 text-slate-600'}`}
                                                 >
-                                                    Reset
+                                                    <span className="material-icons text-xs">{al.icon}</span>
+                                                    <span>{al.label}</span>
                                                 </button>
+                                            ))}
+                                        </div>
+
+                                        <div className="grid grid-cols-3 gap-2">
+                                            <div>
+                                                <label className="block text-[10px] text-slate-500">Min Height</label>
+                                                <input
+                                                    type="number"
+                                                    value={activeSection.minHeight || 300}
+                                                    onChange={(e) => updateSection(secId, { minHeight: Number(e.target.value) })}
+                                                    className="w-full px-2 py-1 border rounded-lg"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[10px] text-slate-500">Pad Atas/Bwh</label>
+                                                <input
+                                                    type="number"
+                                                    value={activeSection.paddingY ?? 44}
+                                                    onChange={(e) => updateSection(secId, { paddingY: Number(e.target.value) })}
+                                                    className="w-full px-2 py-1 border rounded-lg"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[10px] text-slate-500">Pad Kiri/Knn</label>
+                                                <input
+                                                    type="number"
+                                                    value={activeSection.paddingX ?? 0}
+                                                    onChange={(e) => updateSection(secId, { paddingX: Number(e.target.value) })}
+                                                    className="w-full px-2 py-1 border rounded-lg"
+                                                />
+                                            </div>
+                                        </div>
+
+                                        {/* Background Mode & Colors */}
+                                        <div className="space-y-2 pt-2 border-t">
+                                            <div className="flex items-center justify-between">
+                                                <span className="font-semibold text-slate-600">Mode Background</span>
+                                                <select
+                                                    value={activeSection.bgMode || 'solid'}
+                                                    onChange={(e) => updateSection(secId, { bgMode: e.target.value })}
+                                                    className="px-2 py-1 border rounded-lg text-[11px]"
+                                                >
+                                                    <option value="solid">Warna Solid</option>
+                                                    <option value="gradient">Gradasi (Gradient)</option>
+                                                </select>
+                                            </div>
+
+                                            <div className="grid grid-cols-2 gap-2">
+                                                <div>
+                                                    <label className="block text-[10px] text-slate-500">
+                                                        {activeSection.bgMode === 'gradient' ? 'Warna Awal' : 'Background Blok'}
+                                                    </label>
+                                                    <div className="flex gap-1">
+                                                        <input
+                                                            type="color"
+                                                            value={activeSection.bgColor || design.theme.bgColor}
+                                                            onChange={(e) => updateSection(secId, { bgColor: e.target.value })}
+                                                            className="w-full h-8 border rounded"
+                                                        />
+                                                        {activeSection.bgColor && (
+                                                            <button type="button" onClick={() => updateSection(secId, { bgColor: '' })} className="px-1.5 text-[10px] border rounded">
+                                                                Reset
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                </div>
+
+                                                {activeSection.bgMode === 'gradient' ? (
+                                                    <div>
+                                                        <label className="block text-[10px] text-slate-500">Warna Tujuan</label>
+                                                        <input
+                                                            type="color"
+                                                            value={activeSection.bgGradientTo || design.theme.primaryColor}
+                                                            onChange={(e) => updateSection(secId, { bgGradientTo: e.target.value })}
+                                                            className="w-full h-8 border rounded"
+                                                        />
+                                                    </div>
+                                                ) : (
+                                                    <div>
+                                                        <label className="block text-[10px] text-slate-500">Warna Teks</label>
+                                                        <div className="flex gap-1">
+                                                            <input
+                                                                type="color"
+                                                                value={activeSection.textColor || design.theme.textColor}
+                                                                onChange={(e) => updateSection(secId, { textColor: e.target.value })}
+                                                                className="w-full h-8 border rounded"
+                                                            />
+                                                            {activeSection.textColor && (
+                                                                <button type="button" onClick={() => updateSection(secId, { textColor: '' })} className="px-1.5 text-[10px] border rounded">
+                                                                    Reset
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                <div>
+                                                    <label className="block text-[10px] text-slate-500">Aksen Blok</label>
+                                                    <div className="flex gap-1">
+                                                        <input
+                                                            type="color"
+                                                            value={activeSection.accentColor || design.theme.primaryColor}
+                                                            onChange={(e) => updateSection(secId, { accentColor: e.target.value })}
+                                                            className="w-full h-8 border rounded"
+                                                        />
+                                                        {activeSection.accentColor && (
+                                                            <button type="button" onClick={() => updateSection(secId, { accentColor: '' })} className="px-1.5 text-[10px] border rounded">
+                                                                Reset
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                </div>
+
+                                                <div>
+                                                    <label className="block text-[10px] text-slate-500">Warna Kartu/Box</label>
+                                                    <div className="flex gap-1">
+                                                        <input
+                                                            type="color"
+                                                            value={activeSection.cardBgColor || design.theme.surfaceColor}
+                                                            onChange={(e) => updateSection(secId, { cardBgColor: e.target.value })}
+                                                            className="w-full h-8 border rounded"
+                                                        />
+                                                        {activeSection.cardBgColor && (
+                                                            <button type="button" onClick={() => updateSection(secId, { cardBgColor: '' })} className="px-1.5 text-[10px] border rounded">
+                                                                Reset
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            {activeSection.bgMode === 'gradient' && (
+                                                <div className="grid grid-cols-2 gap-2">
+                                                    <div>
+                                                        <label className="block text-[10px] text-slate-500">Sudut Gradasi (°)</label>
+                                                        <input
+                                                            type="number"
+                                                            value={activeSection.bgGradientAngle ?? 135}
+                                                            onChange={(e) => updateSection(secId, { bgGradientAngle: Number(e.target.value) })}
+                                                            className="w-full px-2 py-1 border rounded-lg"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-[10px] text-slate-500">Warna Teks</label>
+                                                        <input
+                                                            type="color"
+                                                            value={activeSection.textColor || design.theme.textColor}
+                                                            onChange={(e) => updateSection(secId, { textColor: e.target.value })}
+                                                            className="w-full h-8 border rounded"
+                                                        />
+                                                    </div>
+                                                </div>
                                             )}
                                         </div>
-                                    </div>
-                                    <div>
-                                        <label className="block text-[11px] text-slate-500">Warna Teks</label>
-                                        <div className="flex gap-1">
+
+                                        {/* Background Image */}
+                                        <div className="space-y-2 pt-2 border-t">
+                                            <label className="block font-semibold text-slate-600">Gambar Background Blok</label>
+                                            <div className="flex gap-2">
+                                                <label className="flex-1 py-2 px-3 rounded-xl bg-slate-800 text-white text-center font-semibold cursor-pointer hover:bg-slate-900">
+                                                    Upload BG Blok
+                                                    <input
+                                                        type="file"
+                                                        accept="image/*"
+                                                        className="hidden"
+                                                        onChange={(e) =>
+                                                            handleUploadImageForField(e.target.files?.[0], (url) =>
+                                                                updateSection(secId, { bgImage: url })
+                                                            )
+                                                        }
+                                                    />
+                                                </label>
+                                                {activeSection.bgImage && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => updateSection(secId, { bgImage: '' })}
+                                                        className="px-3 rounded-xl border border-red-200 text-red-600 font-semibold"
+                                                    >
+                                                        Hapus
+                                                    </button>
+                                                )}
+                                            </div>
                                             <input
-                                                type="color"
-                                                value={activeSection.textColor || design.theme.textColor}
-                                                onChange={(e) => updateSection(activeSection.id, { textColor: e.target.value })}
-                                                className="w-full h-8 border rounded"
+                                                type="text"
+                                                placeholder="Atau tempel URL gambar background..."
+                                                value={activeSection.bgImage || ''}
+                                                onChange={(e) => updateSection(secId, { bgImage: e.target.value })}
+                                                className="w-full px-2.5 py-1.5 border rounded-lg text-[11px]"
                                             />
-                                            {activeSection.textColor && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => updateSection(activeSection.id, { textColor: '' })}
-                                                    className="px-1.5 text-[10px] border rounded"
-                                                >
-                                                    Reset
-                                                </button>
+                                            {activeSection.bgImage && (
+                                                <div className="space-y-2">
+                                                    <div className="grid grid-cols-2 gap-2">
+                                                        <div>
+                                                            <label className="block text-[10px] text-slate-500">Ukuran BG</label>
+                                                            <select
+                                                                value={activeSection.bgSize || 'cover'}
+                                                                onChange={(e) => updateSection(secId, { bgSize: e.target.value })}
+                                                                className="w-full px-2 py-1 border rounded-lg"
+                                                            >
+                                                                <option value="cover">Cover (Penuh)</option>
+                                                                <option value="contain">Contain (Utuh)</option>
+                                                            </select>
+                                                        </div>
+                                                        <div>
+                                                            <label className="block text-[10px] text-slate-500">Posisi BG</label>
+                                                            <select
+                                                                value={activeSection.bgPosition || 'center'}
+                                                                onChange={(e) => updateSection(secId, { bgPosition: e.target.value })}
+                                                                className="w-full px-2 py-1 border rounded-lg"
+                                                            >
+                                                                <option value="center">Tengah</option>
+                                                                <option value="top">Atas</option>
+                                                                <option value="bottom">Bawah</option>
+                                                            </select>
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        <input
+                                                            type="color"
+                                                            value={activeSection.bgOverlayColor || '#000000'}
+                                                            onChange={(e) => updateSection(secId, { bgOverlayColor: e.target.value })}
+                                                            className="w-9 h-7 border rounded shrink-0"
+                                                            title="Warna Overlay"
+                                                        />
+                                                        <div className="flex-1">
+                                                            <label className="block text-[10px] text-slate-500">Overlay ({Math.round((activeSection.bgOverlay ?? 0.25) * 100)}%)</label>
+                                                            <input
+                                                                type="range"
+                                                                min="0"
+                                                                max="0.9"
+                                                                step="0.05"
+                                                                value={activeSection.bgOverlay ?? 0.25}
+                                                                onChange={(e) => updateSection(secId, { bgOverlay: Number(e.target.value) })}
+                                                                className="w-full"
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                </div>
                                             )}
                                         </div>
-                                    </div>
-                                </div>
 
-                                <div className="space-y-2 pt-2 border-t">
-                                    <label className="block font-semibold text-slate-600">Gambar Background Blok</label>
-                                    <div className="flex gap-2">
-                                        <label className="flex-1 py-2 px-3 rounded-xl bg-slate-800 text-white text-center font-semibold cursor-pointer hover:bg-slate-900">
-                                            Upload BG Blok
-                                            <input
-                                                type="file"
-                                                accept="image/*"
-                                                className="hidden"
-                                                onChange={(e) =>
-                                                    handleUploadImageForField(e.target.files?.[0], (url) =>
-                                                        updateSection(activeSection.id, { bgImage: url })
-                                                    )
-                                                }
-                                            />
-                                        </label>
-                                        {activeSection.bgImage && (
-                                            <button
-                                                type="button"
-                                                onClick={() => updateSection(activeSection.id, { bgImage: '' })}
-                                                className="px-3 rounded-xl border border-red-200 text-red-600 font-semibold"
-                                            >
-                                                Hapus
-                                            </button>
+                                        {/* Border Blok */}
+                                        <div className="space-y-2 pt-2 border-t">
+                                            <label className="block font-semibold text-slate-600">Garis Bingkai (Border Blok)</label>
+                                            <div className="grid grid-cols-2 gap-2">
+                                                <select
+                                                    value={activeSection.borderStyle || 'none'}
+                                                    onChange={(e) => updateSection(secId, { borderStyle: e.target.value })}
+                                                    className="px-2 py-1 border rounded-lg"
+                                                >
+                                                    <option value="none">Tanpa Border</option>
+                                                    <option value="solid">Garis Solid</option>
+                                                    <option value="dashed">Garis Putus</option>
+                                                    <option value="double">Garis Ganda</option>
+                                                </select>
+                                                <input
+                                                    type="color"
+                                                    value={activeSection.borderColor || design.theme.secondaryColor}
+                                                    onChange={(e) => updateSection(secId, { borderColor: e.target.value })}
+                                                    className="w-full h-8 border rounded"
+                                                />
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    max="16"
+                                                    placeholder="Tebal (px)"
+                                                    value={activeSection.borderWidth ?? 2}
+                                                    onChange={(e) => updateSection(secId, { borderWidth: Number(e.target.value) })}
+                                                    className="px-2 py-1 border rounded-lg"
+                                                />
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    max="60"
+                                                    placeholder="Radius (px)"
+                                                    value={activeSection.borderRadius ?? 0}
+                                                    onChange={(e) => updateSection(secId, { borderRadius: Number(e.target.value) })}
+                                                    className="px-2 py-1 border rounded-lg"
+                                                />
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {sectionInspectorTab === 'content' && (
+                                    <div className="space-y-3">
+                                        {['cover', 'hero', 'couple'].includes(activeSection.type) && (
+                                            <div>
+                                                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Bentuk Bingkai Foto</label>
+                                                <select
+                                                    value={cfg.photoShape || 'arch'}
+                                                    onChange={(e) => updateSectionConfig(secId, { photoShape: e.target.value })}
+                                                    className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                >
+                                                    {PHOTO_SHAPE_OPTIONS.map((o) => (
+                                                        <option key={o.key} value={o.key}>{o.label}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
                                         )}
-                                    </div>
-                                    {activeSection.bgImage && (
-                                        <div>
-                                            <label className="block text-[11px] text-slate-500">Gelap Overlay ({Math.round((activeSection.bgOverlay ?? 0.25) * 100)}%)</label>
-                                            <input
-                                                type="range"
-                                                min="0"
-                                                max="0.85"
-                                                step="0.05"
-                                                value={activeSection.bgOverlay ?? 0.25}
-                                                onChange={(e) => updateSection(activeSection.id, { bgOverlay: Number(e.target.value) })}
-                                                className="w-full"
-                                            />
-                                        </div>
-                                    )}
-                                </div>
 
-                                {/* Section-specific config */}
-                                <div className="space-y-2.5 pt-2 border-t">
-                                    {['cover', 'hero', 'couple'].includes(activeSection.type) && (
-                                        <div>
-                                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Bentuk Bingkai Foto</label>
-                                            <select
-                                                value={activeSection.config?.photoShape || 'arch'}
-                                                onChange={(e) => updateSectionConfig(activeSection.id, { photoShape: e.target.value })}
-                                                className="w-full px-2.5 py-1.5 border rounded-lg"
-                                            >
-                                                {PHOTO_SHAPE_OPTIONS.map((o) => (
-                                                    <option key={o.key} value={o.key}>{o.label}</option>
-                                                ))}
-                                            </select>
+                                        {['cover', 'hero'].includes(activeSection.type) && (
+                                            <>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Teks Eyebrow Atas</label>
+                                                    <input
+                                                        type="text"
+                                                        value={cfg.eyebrow || ''}
+                                                        onChange={(e) => updateSectionConfig(secId, { eyebrow: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Override Judul (Opsional)</label>
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Kosongkan untuk {{couple_title}}"
+                                                        value={cfg.titleOverride || ''}
+                                                        onChange={(e) => updateSectionConfig(secId, { titleOverride: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                    />
+                                                </div>
+                                            </>
+                                        )}
+
+                                        {activeSection.type === 'cover' && (
+                                            <>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Label Tamu</label>
+                                                    <input
+                                                        type="text"
+                                                        value={cfg.guestLabel ?? 'Kepada Yth. Bapak/Ibu/Saudara/i:'}
+                                                        onChange={(e) => updateSectionConfig(secId, { guestLabel: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                    />
+                                                </div>
+                                                <label className="flex items-center justify-between font-semibold text-slate-600">
+                                                    <span>Tampilkan Kotak Nama Tamu</span>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={cfg.showGuestName !== false}
+                                                        onChange={(e) => updateSectionConfig(secId, { showGuestName: e.target.checked })}
+                                                    />
+                                                </label>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Teks Tombol Buka</label>
+                                                    <input
+                                                        type="text"
+                                                        value={cfg.buttonText || 'Buka Undangan'}
+                                                        onChange={(e) => updateSectionConfig(secId, { buttonText: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                    />
+                                                </div>
+                                                <div className="grid grid-cols-2 gap-2">
+                                                    <div>
+                                                        <label className="block text-[10px] text-slate-500">Warna Tombol</label>
+                                                        <input
+                                                            type="color"
+                                                            value={cfg.buttonBgColor || design.theme.primaryColor}
+                                                            onChange={(e) => updateSectionConfig(secId, { buttonBgColor: e.target.value })}
+                                                            className="w-full h-8 border rounded"
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-[10px] text-slate-500">Teks Tombol</label>
+                                                        <input
+                                                            type="color"
+                                                            value={cfg.buttonTextColor || '#FFFFFF'}
+                                                            onChange={(e) => updateSectionConfig(secId, { buttonTextColor: e.target.value })}
+                                                            className="w-full h-8 border rounded"
+                                                        />
+                                                    </div>
+                                                </div>
+                                            </>
+                                        )}
+
+                                        {activeSection.type === 'hero' && (
+                                            <>
+                                                <label className="flex items-center justify-between font-semibold text-slate-600">
+                                                    <span>Tampilkan Badge Tanggal</span>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={cfg.showDateBadge !== false}
+                                                        onChange={(e) => updateSectionConfig(secId, { showDateBadge: e.target.checked })}
+                                                    />
+                                                </label>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Override Salam Pembuka</label>
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Kosongkan untuk ikut Data Klien"
+                                                        value={cfg.greetingOverride || ''}
+                                                        onChange={(e) => updateSectionConfig(secId, { greetingOverride: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Override Kalimat Pembuka</label>
+                                                    <textarea
+                                                        rows={2}
+                                                        placeholder="Kosongkan untuk ikut Data Klien"
+                                                        value={cfg.openingTextOverride || ''}
+                                                        onChange={(e) => updateSectionConfig(secId, { openingTextOverride: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                    />
+                                                </div>
+                                            </>
+                                        )}
+
+                                        {activeSection.type === 'quote' && (
+                                            <>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Gaya Kutipan</label>
+                                                    <select
+                                                        value={cfg.quoteStyle || 'minimal'}
+                                                        onChange={(e) => updateSectionConfig(secId, { quoteStyle: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                    >
+                                                        <option value="minimal">Minimalis Tanpa Kotak</option>
+                                                        <option value="card">Di Dalam Kartu</option>
+                                                    </select>
+                                                </div>
+                                                <label className="flex items-center justify-between font-semibold text-slate-600">
+                                                    <span>Tampilkan Ikon Kutipan</span>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={cfg.showOrnament !== false}
+                                                        onChange={(e) => updateSectionConfig(secId, { showOrnament: e.target.checked })}
+                                                    />
+                                                </label>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Isi Kutipan / Ayat (Opsional)</label>
+                                                    <textarea
+                                                        rows={3}
+                                                        placeholder="Kosongkan untuk ikut Data Klien"
+                                                        value={cfg.quoteText || ''}
+                                                        onChange={(e) => updateSectionConfig(secId, { quoteText: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Sumber Kutipan</label>
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Misal: QS. Ar-Rum : 21"
+                                                        value={cfg.quoteSource || ''}
+                                                        onChange={(e) => updateSectionConfig(secId, { quoteSource: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                    />
+                                                </div>
+                                            </>
+                                        )}
+
+                                        {['couple', 'countdown', 'events', 'story', 'gallery', 'gift', 'rsvp'].includes(activeSection.type) && (
+                                            <div>
+                                                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Judul Bagian</label>
+                                                <input
+                                                    type="text"
+                                                    value={cfg.sectionTitle || ''}
+                                                    onChange={(e) => updateSectionConfig(secId, { sectionTitle: e.target.value })}
+                                                    className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                />
+                                            </div>
+                                        )}
+
+                                        {activeSection.type === 'couple' && (
+                                            <>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Subjudul (Opsional)</label>
+                                                    <input
+                                                        type="text"
+                                                        value={cfg.subtitle || ''}
+                                                        onChange={(e) => updateSectionConfig(secId, { subtitle: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Tata Letak Mempelai</label>
+                                                    <select
+                                                        value={cfg.layout || 'stacked'}
+                                                        onChange={(e) => updateSectionConfig(secId, { layout: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                    >
+                                                        <option value="stacked">Vertikal (Atas - Bawah)</option>
+                                                        <option value="grid">Sejajar 2 Kolom (Kiri - Kanan)</option>
+                                                    </select>
+                                                </div>
+                                            </>
+                                        )}
+
+                                        {/* COUNTDOWN COMPLETE EDITOR */}
+                                        {activeSection.type === 'countdown' && (
+                                            <div className="space-y-2.5 pt-2 border-t">
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Subjudul Atas</label>
+                                                    <input
+                                                        type="text"
+                                                        value={cfg.subtitle ?? 'Save The Date'}
+                                                        onChange={(e) => updateSectionConfig(secId, { subtitle: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-[11px] font-bold text-emerald-800 mb-1">Tanggal &amp; Waktu Target Hitung Mundur</label>
+                                                    <input
+                                                        type="datetime-local"
+                                                        value={cfg.targetDatetime || ''}
+                                                        onChange={(e) => updateSectionConfig(secId, { targetDatetime: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border border-emerald-300 rounded-lg bg-emerald-50/40"
+                                                    />
+                                                    <p className="text-[10px] text-slate-400 mt-0.5">Kosongkan bila ingin mengikuti Tanggal Acara Utama klien.</p>
+                                                </div>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Gaya Kotak Countdown</label>
+                                                    <select
+                                                        value={cfg.boxStyle || 'glass'}
+                                                        onChange={(e) => updateSectionConfig(secId, { boxStyle: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                    >
+                                                        <option value="glass">Transparan (Glass)</option>
+                                                        <option value="solid">Warna Penuh (Solid)</option>
+                                                        <option value="outline">Garis Tepi (Outline)</option>
+                                                    </select>
+                                                </div>
+                                                <label className="flex items-center justify-between font-semibold text-slate-600">
+                                                    <span>Tampilkan Kotak Detik</span>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={cfg.showSeconds !== false}
+                                                        onChange={(e) => updateSectionConfig(secId, { showSeconds: e.target.checked })}
+                                                    />
+                                                </label>
+                                                <div className="grid grid-cols-2 gap-1.5">
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Label Hari"
+                                                        value={cfg.daysLabel ?? 'Hari'}
+                                                        onChange={(e) => updateSectionConfig(secId, { daysLabel: e.target.value })}
+                                                        className="px-2 py-1 border rounded-lg"
+                                                    />
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Label Jam"
+                                                        value={cfg.hoursLabel ?? 'Jam'}
+                                                        onChange={(e) => updateSectionConfig(secId, { hoursLabel: e.target.value })}
+                                                        className="px-2 py-1 border rounded-lg"
+                                                    />
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Label Menit"
+                                                        value={cfg.minutesLabel ?? 'Menit'}
+                                                        onChange={(e) => updateSectionConfig(secId, { minutesLabel: e.target.value })}
+                                                        className="px-2 py-1 border rounded-lg"
+                                                    />
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Label Detik"
+                                                        value={cfg.secondsLabel ?? 'Detik'}
+                                                        onChange={(e) => updateSectionConfig(secId, { secondsLabel: e.target.value })}
+                                                        className="px-2 py-1 border rounded-lg"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Pesan Saat Waktu Tiba (Opsional)</label>
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Misal: Acara Sedang Berlangsung"
+                                                        value={cfg.expiredText || ''}
+                                                        onChange={(e) => updateSectionConfig(secId, { expiredText: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                    />
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* EVENTS LIST EDITOR */}
+                                        {activeSection.type === 'events' && (
+                                            <div className="space-y-2.5 pt-2 border-t">
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Teks Tombol Maps</label>
+                                                    <input
+                                                        type="text"
+                                                        value={cfg.buttonText || 'Buka Google Maps'}
+                                                        onChange={(e) => updateSectionConfig(secId, { buttonText: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                    />
+                                                </div>
+                                                <label className="flex items-center justify-between font-bold text-emerald-800 bg-emerald-50 p-2 rounded-lg">
+                                                    <span>Pakai Daftar Acara Khusus Blok Ini</span>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={Boolean(cfg.useBlockItems)}
+                                                        onChange={(e) => {
+                                                            const checked = e.target.checked;
+                                                            updateSectionConfig(secId, {
+                                                                useBlockItems: checked,
+                                                                items: cfg.items?.length ? cfg.items : DEFAULT_CLIENT_DATA.events,
+                                                            });
+                                                        }}
+                                                    />
+                                                </label>
+                                                {cfg.useBlockItems && (
+                                                    <div className="space-y-2">
+                                                        {(cfg.items || []).map((ev, idx) => (
+                                                            <div key={idx} className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+                                                                <div className="flex justify-between items-center font-bold">
+                                                                    <span>Acara #{idx + 1}</span>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => updateSectionConfig(secId, { items: cfg.items.filter((_, i) => i !== idx) })}
+                                                                        className="text-red-500 text-[10px]"
+                                                                    >
+                                                                        Hapus
+                                                                    </button>
+                                                                </div>
+                                                                <input
+                                                                    type="text"
+                                                                    placeholder="Judul Acara"
+                                                                    value={ev.title || ''}
+                                                                    onChange={(e) => {
+                                                                        const next = [...cfg.items];
+                                                                        next[idx] = { ...ev, title: e.target.value };
+                                                                        updateSectionConfig(secId, { items: next });
+                                                                    }}
+                                                                    className="w-full px-2 py-1 bg-white border rounded"
+                                                                />
+                                                                <input
+                                                                    type="date"
+                                                                    value={ev.date || ''}
+                                                                    onChange={(e) => {
+                                                                        const next = [...cfg.items];
+                                                                        next[idx] = { ...ev, date: e.target.value };
+                                                                        updateSectionConfig(secId, { items: next });
+                                                                    }}
+                                                                    className="w-full px-2 py-1 bg-white border rounded"
+                                                                />
+                                                                <div className="grid grid-cols-2 gap-1">
+                                                                    <input
+                                                                        type="text"
+                                                                        placeholder="Jam Mulai"
+                                                                        value={ev.time_start || ''}
+                                                                        onChange={(e) => {
+                                                                            const next = [...cfg.items];
+                                                                            next[idx] = { ...ev, time_start: e.target.value };
+                                                                            updateSectionConfig(secId, { items: next });
+                                                                        }}
+                                                                        className="px-2 py-1 bg-white border rounded"
+                                                                    />
+                                                                    <input
+                                                                        type="text"
+                                                                        placeholder="Jam Selesai"
+                                                                        value={ev.time_end || ''}
+                                                                        onChange={(e) => {
+                                                                            const next = [...cfg.items];
+                                                                            next[idx] = { ...ev, time_end: e.target.value };
+                                                                            updateSectionConfig(secId, { items: next });
+                                                                        }}
+                                                                        className="px-2 py-1 bg-white border rounded"
+                                                                    />
+                                                                </div>
+                                                                <input
+                                                                    type="text"
+                                                                    placeholder="Tempat / Gedung"
+                                                                    value={ev.venue || ''}
+                                                                    onChange={(e) => {
+                                                                        const next = [...cfg.items];
+                                                                        next[idx] = { ...ev, venue: e.target.value };
+                                                                        updateSectionConfig(secId, { items: next });
+                                                                    }}
+                                                                    className="w-full px-2 py-1 bg-white border rounded"
+                                                                />
+                                                                <input
+                                                                    type="text"
+                                                                    placeholder="Alamat"
+                                                                    value={ev.address || ''}
+                                                                    onChange={(e) => {
+                                                                        const next = [...cfg.items];
+                                                                        next[idx] = { ...ev, address: e.target.value };
+                                                                        updateSectionConfig(secId, { items: next });
+                                                                    }}
+                                                                    className="w-full px-2 py-1 bg-white border rounded"
+                                                                />
+                                                                <input
+                                                                    type="url"
+                                                                    placeholder="Link Google Maps"
+                                                                    value={ev.maps_url || ''}
+                                                                    onChange={(e) => {
+                                                                        const next = [...cfg.items];
+                                                                        next[idx] = { ...ev, maps_url: e.target.value };
+                                                                        updateSectionConfig(secId, { items: next });
+                                                                    }}
+                                                                    className="w-full px-2 py-1 bg-white border rounded"
+                                                                />
+                                                            </div>
+                                                        ))}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                updateSectionConfig(secId, {
+                                                                    items: [
+                                                                        ...(cfg.items || []),
+                                                                        { title: 'Acara Baru', date: '2026-12-20', time_start: '09:00 WIB', time_end: '11:00 WIB', venue: 'Lokasi Acara', address: '', maps_url: '' },
+                                                                    ],
+                                                                })
+                                                            }
+                                                            className="w-full py-1.5 rounded-lg bg-emerald-700 text-white font-bold"
+                                                        >
+                                                            + Tambah Acara ke Daftar
+                                                        </button>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {/* STORY LIST EDITOR */}
+                                        {activeSection.type === 'story' && (
+                                            <div className="space-y-2.5 pt-2 border-t">
+                                                <label className="flex items-center justify-between font-bold text-emerald-800 bg-emerald-50 p-2 rounded-lg">
+                                                    <span>Pakai Daftar Cerita Khusus Blok Ini</span>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={Boolean(cfg.useBlockItems)}
+                                                        onChange={(e) =>
+                                                            updateSectionConfig(secId, {
+                                                                useBlockItems: e.target.checked,
+                                                                items: cfg.items?.length ? cfg.items : DEFAULT_CLIENT_DATA.stories,
+                                                            })
+                                                        }
+                                                    />
+                                                </label>
+                                                {cfg.useBlockItems && (
+                                                    <div className="space-y-2">
+                                                        {(cfg.items || []).map((st, idx) => (
+                                                            <div key={idx} className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+                                                                <div className="flex gap-1.5">
+                                                                    <input
+                                                                        type="text"
+                                                                        placeholder="Tahun"
+                                                                        value={st.year || ''}
+                                                                        onChange={(e) => {
+                                                                            const next = [...cfg.items];
+                                                                            next[idx] = { ...st, year: e.target.value };
+                                                                            updateSectionConfig(secId, { items: next });
+                                                                        }}
+                                                                        className="w-16 px-2 py-1 bg-white border rounded"
+                                                                    />
+                                                                    <input
+                                                                        type="text"
+                                                                        placeholder="Judul"
+                                                                        value={st.title || ''}
+                                                                        onChange={(e) => {
+                                                                            const next = [...cfg.items];
+                                                                            next[idx] = { ...st, title: e.target.value };
+                                                                            updateSectionConfig(secId, { items: next });
+                                                                        }}
+                                                                        className="flex-1 px-2 py-1 bg-white border rounded"
+                                                                    />
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => updateSectionConfig(secId, { items: cfg.items.filter((_, i) => i !== idx) })}
+                                                                        className="text-red-500"
+                                                                    >
+                                                                        <span className="material-icons text-sm">delete</span>
+                                                                    </button>
+                                                                </div>
+                                                                <textarea
+                                                                    rows={2}
+                                                                    placeholder="Deskripsi momen..."
+                                                                    value={st.description || ''}
+                                                                    onChange={(e) => {
+                                                                        const next = [...cfg.items];
+                                                                        next[idx] = { ...st, description: e.target.value };
+                                                                        updateSectionConfig(secId, { items: next });
+                                                                    }}
+                                                                    className="w-full px-2 py-1 bg-white border rounded"
+                                                                />
+                                                            </div>
+                                                        ))}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                updateSectionConfig(secId, {
+                                                                    items: [...(cfg.items || []), { year: '2026', title: 'Momen Baru', description: '' }],
+                                                                })
+                                                            }
+                                                            className="w-full py-1.5 rounded-lg bg-emerald-700 text-white font-bold"
+                                                        >
+                                                            + Tambah Cerita
+                                                        </button>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {/* GALLERY EDITOR */}
+                                        {activeSection.type === 'gallery' && (
+                                            <div className="space-y-2.5 pt-2 border-t">
+                                                <div className="grid grid-cols-2 gap-2">
+                                                    <div>
+                                                        <label className="block text-[10px] text-slate-500">Jumlah Kolom</label>
+                                                        <select
+                                                            value={cfg.columns || 2}
+                                                            onChange={(e) => updateSectionConfig(secId, { columns: Number(e.target.value) })}
+                                                            className="w-full px-2 py-1 border rounded-lg"
+                                                        >
+                                                            <option value={2}>2 Kolom</option>
+                                                            <option value={3}>3 Kolom</option>
+                                                        </select>
+                                                    </div>
+                                                    <div>
+                                                        <label className="block text-[10px] text-slate-500">Rasio Foto</label>
+                                                        <select
+                                                            value={cfg.aspectRatio || '4/5'}
+                                                            onChange={(e) => updateSectionConfig(secId, { aspectRatio: e.target.value })}
+                                                            className="w-full px-2 py-1 border rounded-lg"
+                                                        >
+                                                            <option value="4/5">Portrait (4:5)</option>
+                                                            <option value="1/1">Kotak (1:1)</option>
+                                                            <option value="16/9">Landscape (16:9)</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                                <label className="flex items-center justify-between font-bold text-emerald-800 bg-emerald-50 p-2 rounded-lg">
+                                                    <span>Pakai Galeri Khusus Blok Ini</span>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={Boolean(cfg.useBlockItems)}
+                                                        onChange={(e) => updateSectionConfig(secId, { useBlockItems: e.target.checked, items: cfg.items || [] })}
+                                                    />
+                                                </label>
+                                                {cfg.useBlockItems && (
+                                                    <div className="space-y-2">
+                                                        <label className="block py-1.5 rounded-lg bg-emerald-700 text-white text-center font-bold cursor-pointer">
+                                                            + Upload Foto ke Galeri Blok
+                                                            <input
+                                                                type="file"
+                                                                accept="image/*"
+                                                                className="hidden"
+                                                                onChange={(e) =>
+                                                                    handleUploadImageForField(
+                                                                        e.target.files?.[0],
+                                                                        (url) => updateSectionConfig(secId, { items: [...(cfg.items || []), { url, caption: '' }] }),
+                                                                        'gallery'
+                                                                    )
+                                                                }
+                                                            />
+                                                        </label>
+                                                        <div className="grid grid-cols-3 gap-1.5">
+                                                            {(cfg.items || []).map((img, idx) => (
+                                                                <div key={idx} className="relative aspect-square rounded border overflow-hidden group">
+                                                                    <img src={getMediaUrl(img.url || img)} alt="" className="w-full h-full object-cover" />
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => updateSectionConfig(secId, { items: cfg.items.filter((_, i) => i !== idx) })}
+                                                                        className="absolute top-0.5 right-0.5 bg-red-600 text-white rounded-full p-0.5"
+                                                                    >
+                                                                        <span className="material-icons text-[10px]">close</span>
+                                                                    </button>
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {/* GIFT LIST EDITOR */}
+                                        {activeSection.type === 'gift' && (
+                                            <div className="space-y-2.5 pt-2 border-t">
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Subjudul Amplop</label>
+                                                    <textarea
+                                                        rows={2}
+                                                        value={cfg.subtitle || ''}
+                                                        onChange={(e) => updateSectionConfig(secId, { subtitle: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Override Alamat Kado (Opsional)</label>
+                                                    <input
+                                                        type="text"
+                                                        value={cfg.giftAddress || ''}
+                                                        onChange={(e) => updateSectionConfig(secId, { giftAddress: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                    />
+                                                </div>
+                                                <label className="flex items-center justify-between font-bold text-emerald-800 bg-emerald-50 p-2 rounded-lg">
+                                                    <span>Pakai Daftar Rekening Blok Ini</span>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={Boolean(cfg.useBlockItems)}
+                                                        onChange={(e) =>
+                                                            updateSectionConfig(secId, {
+                                                                useBlockItems: e.target.checked,
+                                                                items: cfg.items?.length ? cfg.items : DEFAULT_CLIENT_DATA.gifts,
+                                                            })
+                                                        }
+                                                    />
+                                                </label>
+                                                {cfg.useBlockItems && (
+                                                    <div className="space-y-2">
+                                                        {(cfg.items || []).map((g, idx) => (
+                                                            <div key={idx} className="p-2 rounded-xl border bg-slate-50 space-y-1">
+                                                                <div className="flex justify-between">
+                                                                    <span className="font-bold">Rekening #{idx + 1}</span>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => updateSectionConfig(secId, { items: cfg.items.filter((_, i) => i !== idx) })}
+                                                                        className="text-red-500 text-[10px]"
+                                                                    >
+                                                                        Hapus
+                                                                    </button>
+                                                                </div>
+                                                                <input
+                                                                    type="text"
+                                                                    placeholder="Bank / E-Wallet"
+                                                                    value={g.bank_name || ''}
+                                                                    onChange={(e) => {
+                                                                        const next = [...cfg.items];
+                                                                        next[idx] = { ...g, bank_name: e.target.value };
+                                                                        updateSectionConfig(secId, { items: next });
+                                                                    }}
+                                                                    className="w-full px-2 py-1 bg-white border rounded"
+                                                                />
+                                                                <input
+                                                                    type="text"
+                                                                    placeholder="No. Rekening"
+                                                                    value={g.account_number || ''}
+                                                                    onChange={(e) => {
+                                                                        const next = [...cfg.items];
+                                                                        next[idx] = { ...g, account_number: e.target.value };
+                                                                        updateSectionConfig(secId, { items: next });
+                                                                    }}
+                                                                    className="w-full px-2 py-1 bg-white border rounded font-mono"
+                                                                />
+                                                                <input
+                                                                    type="text"
+                                                                    placeholder="Atas Nama"
+                                                                    value={g.account_holder || ''}
+                                                                    onChange={(e) => {
+                                                                        const next = [...cfg.items];
+                                                                        next[idx] = { ...g, account_holder: e.target.value };
+                                                                        updateSectionConfig(secId, { items: next });
+                                                                    }}
+                                                                    className="w-full px-2 py-1 bg-white border rounded"
+                                                                />
+                                                            </div>
+                                                        ))}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                updateSectionConfig(secId, {
+                                                                    items: [...(cfg.items || []), { bank_name: 'BSI', account_number: '', account_holder: '' }],
+                                                                })
+                                                            }
+                                                            className="w-full py-1.5 rounded-lg bg-emerald-700 text-white font-bold"
+                                                        >
+                                                            + Tambah Rekening
+                                                        </button>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {/* RSVP EDITOR */}
+                                        {activeSection.type === 'rsvp' && (
+                                            <div className="space-y-2 pt-2 border-t">
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Subjudul RSVP</label>
+                                                    <textarea
+                                                        rows={2}
+                                                        value={cfg.subtitle || ''}
+                                                        onChange={(e) => updateSectionConfig(secId, { subtitle: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Teks Tombol Kirim</label>
+                                                    <input
+                                                        type="text"
+                                                        value={cfg.submitButtonText || 'Kirim Konfirmasi & Ucapan'}
+                                                        onChange={(e) => updateSectionConfig(secId, { submitButtonText: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                    />
+                                                </div>
+                                                <label className="flex items-center justify-between font-semibold text-slate-600">
+                                                    <span>Kolom Jumlah Tamu</span>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={cfg.showGuestCount !== false}
+                                                        onChange={(e) => updateSectionConfig(secId, { showGuestCount: e.target.checked })}
+                                                    />
+                                                </label>
+                                                <label className="flex items-center justify-between font-semibold text-slate-600">
+                                                    <span>Tampilkan Daftar Ucapan</span>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={cfg.showWishesList !== false}
+                                                        onChange={(e) => updateSectionConfig(secId, { showWishesList: e.target.checked })}
+                                                    />
+                                                </label>
+                                            </div>
+                                        )}
+
+                                        {/* CLOSING EDITOR */}
+                                        {activeSection.type === 'closing' && (
+                                            <div className="space-y-2 pt-2 border-t">
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Judul Penutup</label>
+                                                    <input
+                                                        type="text"
+                                                        value={cfg.thankYouTitle || 'Terima Kasih'}
+                                                        onChange={(e) => updateSectionConfig(secId, { thankYouTitle: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Override Teks Penutup</label>
+                                                    <textarea
+                                                        rows={2}
+                                                        placeholder="Kosongkan untuk ikut Data Klien"
+                                                        value={cfg.closingText || ''}
+                                                        onChange={(e) => updateSectionConfig(secId, { closingText: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Override Turut Mengundang</label>
+                                                    <textarea
+                                                        rows={2}
+                                                        placeholder="Kosongkan untuk ikut Data Klien"
+                                                        value={cfg.turutMengundang || ''}
+                                                        onChange={(e) => updateSectionConfig(secId, { turutMengundang: e.target.value })}
+                                                        className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                    />
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* UNIVERSAL CUSTOM LIST BUILDER (for custom_canvas or any section!) */}
+                                        <div className="space-y-2 pt-2 border-t">
+                                            <div className="flex items-center justify-between">
+                                                <span className="font-bold text-slate-700">Daftar Poin / List Tambahan</span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        updateSectionConfig(secId, {
+                                                            customListItems: [
+                                                                ...(cfg.customListItems || []),
+                                                                { icon: 'check_circle', title: 'Poin Baru', subtitle: 'Keterangan poin...' },
+                                                            ],
+                                                        })
+                                                    }
+                                                    className="px-2 py-0.5 rounded bg-slate-800 text-white text-[10px] font-bold"
+                                                >
+                                                    + Tambah Poin
+                                                </button>
+                                            </div>
+                                            {(Boolean(cfg.customListTitle) || (cfg.customListItems && cfg.customListItems.length > 0)) && (
+                                                <input
+                                                    type="text"
+                                                    placeholder="Judul Daftar (misal: Susunan Acara / Protokol)"
+                                                    value={cfg.customListTitle || ''}
+                                                    onChange={(e) => updateSectionConfig(secId, { customListTitle: e.target.value })}
+                                                    className="w-full px-2.5 py-1.5 border rounded-lg"
+                                                />
+                                            )}
+                                            {(cfg.customListItems || []).map((item, idx) => (
+                                                <div key={idx} className="p-2 rounded-xl border bg-slate-50 space-y-1">
+                                                    <div className="flex gap-1">
+                                                        <select
+                                                            value={item.icon || 'check_circle'}
+                                                            onChange={(e) => {
+                                                                const next = [...cfg.customListItems];
+                                                                next[idx] = { ...item, icon: e.target.value };
+                                                                updateSectionConfig(secId, { customListItems: next });
+                                                            }}
+                                                            className="px-1.5 py-1 bg-white border rounded text-[10px]"
+                                                        >
+                                                            <option value="check_circle">Centang</option>
+                                                            <option value="star">Bintang</option>
+                                                            <option value="schedule">Jam</option>
+                                                            <option value="favorite">Hati</option>
+                                                            <option value="info">Info</option>
+                                                            <option value="verified">Verified</option>
+                                                        </select>
+                                                        <input
+                                                            type="text"
+                                                            placeholder="Judul Item"
+                                                            value={item.title || ''}
+                                                            onChange={(e) => {
+                                                                const next = [...cfg.customListItems];
+                                                                next[idx] = { ...item, title: e.target.value };
+                                                                updateSectionConfig(secId, { customListItems: next });
+                                                            }}
+                                                            className="flex-1 px-2 py-1 bg-white border rounded"
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                updateSectionConfig(secId, {
+                                                                    customListItems: cfg.customListItems.filter((_, i) => i !== idx),
+                                                                })
+                                                            }
+                                                            className="text-red-500"
+                                                        >
+                                                            <span className="material-icons text-sm">delete</span>
+                                                        </button>
+                                                    </div>
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Deskripsi / Subteks"
+                                                        value={item.subtitle || ''}
+                                                        onChange={(e) => {
+                                                            const next = [...cfg.customListItems];
+                                                            next[idx] = { ...item, subtitle: e.target.value };
+                                                            updateSectionConfig(secId, { customListItems: next });
+                                                        }}
+                                                        className="w-full px-2 py-1 bg-white border rounded"
+                                                    />
+                                                </div>
+                                            ))}
                                         </div>
-                                    )}
-                                    {['cover', 'hero'].includes(activeSection.type) && (
-                                        <div>
-                                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Teks Eyebrow Atas</label>
-                                            <input
-                                                type="text"
-                                                value={activeSection.config?.eyebrow || ''}
-                                                onChange={(e) => updateSectionConfig(activeSection.id, { eyebrow: e.target.value })}
-                                                className="w-full px-2.5 py-1.5 border rounded-lg"
-                                            />
-                                        </div>
-                                    )}
-                                    {['couple', 'countdown', 'events', 'story', 'gallery', 'gift', 'rsvp'].includes(activeSection.type) && (
-                                        <div>
-                                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Judul Bagian</label>
-                                            <input
-                                                type="text"
-                                                value={activeSection.config?.sectionTitle || ''}
-                                                onChange={(e) => updateSectionConfig(activeSection.id, { sectionTitle: e.target.value })}
-                                                className="w-full px-2.5 py-1.5 border rounded-lg"
-                                            />
-                                        </div>
-                                    )}
-                                    {['cover', 'events'].includes(activeSection.type) && (
-                                        <div>
-                                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Teks Tombol</label>
-                                            <input
-                                                type="text"
-                                                value={activeSection.config?.buttonText || ''}
-                                                onChange={(e) => updateSectionConfig(activeSection.id, { buttonText: e.target.value })}
-                                                className="w-full px-2.5 py-1.5 border rounded-lg"
-                                            />
-                                        </div>
-                                    )}
-                                </div>
+                                    </div>
+                                )}
 
                                 <div className="grid grid-cols-2 gap-2 pt-3 border-t">
                                     <button
                                         type="button"
-                                        onClick={() => duplicateSection(activeSection.id)}
+                                        onClick={() => duplicateSection(secId)}
                                         className="py-2 rounded-xl border border-slate-200 font-semibold hover:bg-slate-50"
                                     >
                                         Duplikat Blok
                                     </button>
                                     <button
                                         type="button"
-                                        onClick={() => deleteSection(activeSection.id)}
+                                        onClick={() => deleteSection(secId)}
                                         className="py-2 rounded-xl bg-red-50 text-red-600 font-semibold hover:bg-red-100"
                                     >
                                         Hapus Blok
                                     </button>
                                 </div>
                             </>
-                        )}
+                            );
+                        })()}
 
                         {/* GLOBAL THEME INSPECTOR */}
                         {inspectorMode === 'theme' && (
@@ -1355,6 +2374,14 @@ const InvitationVisualStudio = ({
                                             onChange={(e) => updateMusic({ enabled: e.target.checked })}
                                         />
                                     </label>
+                                    <label className="flex items-center justify-between text-[11px] text-slate-600">
+                                        <span>Auto-Play + Tombol Mute</span>
+                                        <input
+                                            type="checkbox"
+                                            checked={design.music?.autoplay !== false}
+                                            onChange={(e) => updateMusic({ autoplay: e.target.checked })}
+                                        />
+                                    </label>
                                     <input
                                         type="text"
                                         placeholder="Judul Lagu"
@@ -1364,13 +2391,30 @@ const InvitationVisualStudio = ({
                                     />
                                     <input
                                         type="text"
-                                        placeholder="URL MP3 (atau upload via tab Aset)"
+                                        placeholder="URL MP3/OGG (atau upload di bawah)"
                                         value={design.music?.url || ''}
                                         onChange={(e) => updateMusic({ url: e.target.value })}
                                         className="w-full px-2.5 py-1.5 border rounded-lg"
                                     />
+                                    {assets.some((a) => a.category === 'music') && (
+                                        <select
+                                            value=""
+                                            onChange={(e) => {
+                                                const ast = assets.find((a) => String(a.id) === e.target.value);
+                                                if (ast) updateMusic({ url: ast.file_url, title: ast.name, enabled: true });
+                                            }}
+                                            className="w-full px-2.5 py-1.5 border rounded-lg"
+                                        >
+                                            <option value="">-- Pilih dari Galeri Audio --</option>
+                                            {assets
+                                                .filter((a) => a.category === 'music')
+                                                .map((a) => (
+                                                    <option key={a.id} value={a.id}>{a.name}</option>
+                                                ))}
+                                        </select>
+                                    )}
                                     <label className="block py-1.5 rounded-xl bg-amber-600 text-white text-center font-semibold cursor-pointer">
-                                        Upload File MP3
+                                        Upload File MP3 / Audio
                                         <input
                                             type="file"
                                             accept="audio/*"

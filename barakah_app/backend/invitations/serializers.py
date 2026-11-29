@@ -90,7 +90,8 @@ class InvitationLandingSettingSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'hero_badge', 'hero_title', 'hero_subtitle',
             'default_whatsapp', 'default_pic_name', 'wa_message_template',
-            'pricing_packages', 'is_active', 'updated_at',
+            'pricing_packages', 'music_enabled', 'music_autoplay', 'music_url', 'music_title',
+            'is_active', 'updated_at',
         ]
         read_only_fields = ['id', 'updated_at']
 

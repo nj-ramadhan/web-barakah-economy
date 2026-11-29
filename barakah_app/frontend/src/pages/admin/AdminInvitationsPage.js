@@ -23,6 +23,7 @@ import {
     updateInvitationReferrer,
     deleteInvitationReferrer,
     getInvitationEligibleUsers,
+    uploadInvitationMedia,
 } from '../../services/invitationApi';
 import { getMediaUrl } from '../../utils/mediaUtils';
 
@@ -63,7 +64,12 @@ const AdminInvitationsPage = () => {
         default_pic_name: '',
         wa_message_template: '',
         pricing_packages: [],
+        music_enabled: true,
+        music_autoplay: true,
+        music_url: '',
+        music_title: 'Musik Latar Undangan',
     });
+    const [uploadingLandingMusic, setUploadingLandingMusic] = useState(false);
     const [savingLanding, setSavingLanding] = useState(false);
     const [referrers, setReferrers] = useState([]);
     const [eligibleUsers, setEligibleUsers] = useState([]);
@@ -774,6 +780,100 @@ const AdminInvitationsPage = () => {
                                 </p>
                             </div>
 
+                            {/* Musik Latar Landing Page */}
+                            <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2.5">
+                                <div className="flex items-center justify-between">
+                                    <span className="font-bold text-amber-950 flex items-center gap-1">
+                                        <span className="material-icons text-sm">music_note</span> Musik Latar Landing Page
+                                    </span>
+                                    <label className="flex items-center gap-1.5 font-semibold text-amber-900">
+                                        <input
+                                            type="checkbox"
+                                            checked={landingSetting.music_enabled !== false}
+                                            onChange={(e) => setLandingSetting((p) => ({ ...p, music_enabled: e.target.checked }))}
+                                        />
+                                        <span>Aktif</span>
+                                    </label>
+                                </div>
+                                <label className="flex items-center gap-2 font-semibold text-slate-700">
+                                    <input
+                                        type="checkbox"
+                                        checked={landingSetting.music_autoplay !== false}
+                                        onChange={(e) => setLandingSetting((p) => ({ ...p, music_autoplay: e.target.checked }))}
+                                    />
+                                    <span>Auto-Play saat landing page dibuka (dengan tombol Mute/Unmute)</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    placeholder="Judul Lagu"
+                                    value={landingSetting.music_title || ''}
+                                    onChange={(e) => setLandingSetting((p) => ({ ...p, music_title: e.target.value }))}
+                                    className="w-full px-3 py-1.5 bg-white border border-amber-200 rounded-lg"
+                                />
+                                <input
+                                    type="text"
+                                    placeholder="URL Audio MP3/OGG (atau upload di bawah)"
+                                    value={landingSetting.music_url || ''}
+                                    onChange={(e) => setLandingSetting((p) => ({ ...p, music_url: e.target.value }))}
+                                    className="w-full px-3 py-1.5 bg-white border border-amber-200 rounded-lg font-mono"
+                                />
+                                <div className="flex flex-wrap gap-2 items-center">
+                                    <label className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer">
+                                        {uploadingLandingMusic ? 'Mengunggah...' : '+ Upload MP3 Custom'}
+                                        <input
+                                            type="file"
+                                            accept="audio/*"
+                                            className="hidden"
+                                            onChange={async (e) => {
+                                                const f = e.target.files?.[0];
+                                                if (!f) return;
+                                                setUploadingLandingMusic(true);
+                                                try {
+                                                    const res = await uploadInvitationMedia(f, 'music');
+                                                    if (res.data?.url) {
+                                                        setLandingSetting((p) => ({
+                                                            ...p,
+                                                            music_url: res.data.url,
+                                                            music_title: f.name.replace(/\.[^.]+$/, ''),
+                                                            music_enabled: true,
+                                                        }));
+                                                    }
+                                                } catch {
+                                                    alert('Gagal mengunggah audio.');
+                                                } finally {
+                                                    setUploadingLandingMusic(false);
+                                                    e.target.value = '';
+                                                }
+                                            }}
+                                        />
+                                    </label>
+                                    {assets.some((a) => a.category === 'music') && (
+                                        <select
+                                            value=""
+                                            onChange={(e) => {
+                                                const ast = assets.find((a) => String(a.id) === e.target.value);
+                                                if (ast) {
+                                                    setLandingSetting((p) => ({
+                                                        ...p,
+                                                        music_url: ast.file_url,
+                                                        music_title: ast.name,
+                                                        music_enabled: true,
+                                                    }));
+                                                }
+                                            }}
+                                            className="flex-1 px-2.5 py-1.5 bg-white border border-amber-200 rounded-lg"
+                                        >
+                                            <option value="">-- Pilih dari Galeri Audio --</option>
+                                            {assets
+                                                .filter((a) => a.category === 'music')
+                                                .map((a) => (
+                                                    <option key={a.id} value={a.id}>{a.name}</option>
+                                                ))}
+                                        </select>
+                                    )}
+                                </div>
+                            </div>
+
                             <button
                                 type="submit"
                                 disabled={savingLanding}
@@ -1009,7 +1109,7 @@ const AdminInvitationsPage = () => {
                                 rel="noopener noreferrer"
                                 className="px-4 py-2.5 rounded-xl bg-green-600 text-white font-bold flex items-center gap-1"
                             >
-                                <span className="material-icons text-sm">whatsapp</span> Kirim WA
+                                <span className="material-icons text-sm">chat</span> Kirim WA
                             </a>
                         </div>
                     </div>

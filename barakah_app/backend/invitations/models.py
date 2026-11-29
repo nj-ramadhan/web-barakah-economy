@@ -121,6 +121,10 @@ class InvitationLandingSetting(models.Model):
         blank=True,
         help_text='Daftar paket harga yang ditampilkan di landing page',
     )
+    music_enabled = models.BooleanField(default=True)
+    music_autoplay = models.BooleanField(default=True)
+    music_url = models.CharField(max_length=500, blank=True, default='')
+    music_title = models.CharField(max_length=150, blank=True, default='Musik Latar Undangan')
     is_active = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now=True)
 

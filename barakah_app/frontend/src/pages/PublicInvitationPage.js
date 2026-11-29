@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet';
 import InvitationCanvasRenderer from '../components/invitations/InvitationCanvasRenderer';
+import InvitationAudioPlayer from '../components/invitations/InvitationAudioPlayer';
 import { getPublicInvitation, submitPublicRsvp } from '../services/invitationApi';
 import { getMediaUrl } from '../utils/mediaUtils';
 
@@ -15,9 +16,7 @@ const PublicInvitationPage = () => {
     const [invitation, setInvitation] = useState(null);
     const [rsvps, setRsvps] = useState([]);
     const [isOpened, setIsOpened] = useState(false);
-    const [isPlaying, setIsPlaying] = useState(false);
-
-    const audioRef = useRef(null);
+    const [playTrigger, setPlayTrigger] = useState(0);
 
     useEffect(() => {
         const load = async () => {
@@ -36,36 +35,20 @@ const PublicInvitationPage = () => {
         load();
     }, [uniqueCode, slug]);
 
+    const musicCfg = invitation?.effective_design?.music || {};
     const musicUrl =
         invitation?.client_data?.music_url ||
-        (invitation?.effective_design?.music?.enabled !== false ? invitation?.effective_design?.music?.url : '') ||
+        (musicCfg.enabled !== false ? musicCfg.url : '') ||
         '';
-    const resolvedMusicUrl = musicUrl ? getMediaUrl(musicUrl) : '';
+    const musicTitle = invitation?.client_data?.music_title || musicCfg.title || 'Musik Latar';
+    const musicAutoplay = musicCfg.autoplay !== false;
 
     const handleOpenInvitation = () => {
         setIsOpened(true);
-        if (resolvedMusicUrl && audioRef.current) {
-            audioRef.current
-                .play()
-                .then(() => setIsPlaying(true))
-                .catch(() => setIsPlaying(false));
-        }
+        setPlayTrigger((n) => n + 1);
         setTimeout(() => {
             window.scrollTo({ top: 420, behavior: 'smooth' });
         }, 180);
-    };
-
-    const toggleMusic = () => {
-        if (!audioRef.current || !resolvedMusicUrl) return;
-        if (isPlaying) {
-            audioRef.current.pause();
-            setIsPlaying(false);
-        } else {
-            audioRef.current
-                .play()
-                .then(() => setIsPlaying(true))
-                .catch(() => setIsPlaying(false));
-        }
     };
 
     const handleSubmitRsvp = async (form) => {
@@ -139,25 +122,16 @@ const PublicInvitationPage = () => {
                 )}
             </div>
 
-            {/* Background Music Audio & Floating Disc */}
-            {resolvedMusicUrl && (
-                <>
-                    <audio ref={audioRef} src={resolvedMusicUrl} loop preload="auto" />
-                    {isOpened && (
-                        <button
-                            type="button"
-                            onClick={toggleMusic}
-                            title={isPlaying ? 'Jeda Musik' : 'Putar Musik'}
-                            className={`fixed bottom-6 right-5 z-40 w-11 h-11 rounded-full bg-black/75 text-amber-300 border border-amber-400/50 shadow-xl flex items-center justify-center backdrop-blur-md transition ${isPlaying ? 'animate-spin' : ''}`}
-                            style={{ animationDuration: '5s' }}
-                        >
-                            <span className="material-icons text-xl">
-                                {isPlaying ? 'music_note' : 'music_off'}
-                            </span>
-                        </button>
-                    )}
-                </>
-            )}
+            {/* Background Music Player (Autoplay + Mute/Unmute + Play/Pause) */}
+            <InvitationAudioPlayer
+                src={musicUrl}
+                title={musicTitle}
+                autoplay={musicAutoplay}
+                enabled={Boolean(musicUrl)}
+                triggerPlayCount={playTrigger}
+                positionClass="bottom-5 right-5"
+                showTitle={false}
+            />
         </div>
     );
 };
