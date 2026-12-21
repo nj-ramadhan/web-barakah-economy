@@ -178,6 +178,7 @@ const NavigationButton = () => {
 
             {/* PROFILE (Kanan - 3 cols) */}
             <Link
+              data-tour="nav-profile"
               to={isLoggedIn ? "/profile" : `/login?next=${encodeURIComponent(location.pathname + location.search)}`}
               className={`col-span-3 flex flex-col items-center justify-center transition-colors ${isActive('/profile') || isActive('/login') ? 'text-green-600 dark:text-green-400' : 'text-gray-500 dark:text-gray-400'}`}
             >

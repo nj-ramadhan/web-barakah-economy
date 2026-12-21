@@ -101,6 +101,7 @@ const LoginPage = () => {
 
         if (isGoogle && response.is_new_user) {
             sessionStorage.setItem('just_registered', 'true');
+            localStorage.setItem('bae_onboarding_pending', 'true');
         }
 
         localStorage.setItem('user', JSON.stringify(userProfile));

@@ -6,6 +6,7 @@ import GlobalStreamingPopup from './components/common/GlobalStreamingPopup';
 import GlobalBlastQueueWidget from './components/common/GlobalBlastQueueWidget';
 import GlobalActiveShippingWidget from './components/common/GlobalActiveShippingWidget';
 import AutoVersionUpdater from './components/common/AutoVersionUpdater';
+import PageTutorialManager from './components/common/PageTutorialManager';
 import PrivateRoute from './utils/PrivateRoute';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
@@ -394,6 +395,7 @@ const LayoutWrapper = ({ isDesktop }) => {
       )}
 
       <ProfileNotice />
+      <PageTutorialManager />
       {showAgreementModal && <UserAgreementModal onAccept={handleAgreementAccepted} />}
       <Routes>
         <Route path="/" element={isDesktop ? <DesktopLandingPage /> : <MobileContainer><Home /></MobileContainer>} />

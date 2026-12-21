@@ -193,6 +193,7 @@ const RegisterPage = () => {
             );
 
             sessionStorage.setItem('just_registered', 'true');
+            localStorage.setItem('bae_onboarding_pending', 'true');
             const loginUrl = nextPath ? `/login?next=${nextPath}` : '/login';
             navigate(loginUrl, { state: { registered: true, email: email.trim().toLowerCase() } });
         } catch (err) {
@@ -241,6 +242,7 @@ const RegisterPage = () => {
 
             if (response.is_new_user) {
                 sessionStorage.setItem('just_registered', 'true');
+                localStorage.setItem('bae_onboarding_pending', 'true');
             }
             const dest = nextPath || '/';
             navigate(dest);

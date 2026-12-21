@@ -87,6 +87,7 @@ const Header = () => {
           </button>
           {/* Profile */}
           <Link
+            data-tour="nav-profile"
             to={localStorage.getItem('user') ? "/profile" : `/login?next=${encodeURIComponent(location.pathname + location.search)}`}
             className="w-10 h-10 flex items-center justify-center text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 rounded-full overflow-hidden border border-gray-200 dark:border-gray-700"
           >

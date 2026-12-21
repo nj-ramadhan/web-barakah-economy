@@ -335,9 +335,36 @@ const DashboardPage = () => {
             <Header />
 
             <div className="max-w-6xl mx-auto px-4 py-4 pb-20">
-                <h1 className="text-xl font-bold mb-6">{t('dashboard.title', 'Dashboard')}</h1>
+                <div data-tour="dashboard-header" className="flex flex-wrap items-center justify-between gap-2 mb-6">
+                    <h1 className="text-xl font-bold">{t('dashboard.title', 'Dashboard')}</h1>
+                    <div className="flex items-center gap-2">
+                        {(userProfile?.role === 'admin' || userProfile?.is_staff || JSON.parse(localStorage.getItem('user') || '{}')?.role === 'admin' || JSON.parse(localStorage.getItem('user') || '{}')?.username === 'admin') && (
+                            <button
+                                type="button"
+                                data-tour="admin-video-hub-btn"
+                                onClick={() => window.dispatchEvent(new CustomEvent('bae:open-admin-videos'))}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] font-bold transition"
+                                title="Pusat Video Tutorial Admin"
+                            >
+                                <span className="material-icons text-xs">ondemand_video</span>
+                                <span>Video Tutorial</span>
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            data-tour="dashboard-replay-tutorial"
+                            onClick={() => window.dispatchEvent(new CustomEvent('bae:start-tutorial'))}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold transition"
+                            title="Ulangi Tutorial Dashboard"
+                        >
+                            <span className="material-icons text-xs">help_outline</span>
+                            <span>Ulangi Tutorial</span>
+                        </button>
+                    </div>
+                </div>
 
                 {/* Balance Card */}
+                <div data-tour="dashboard-balance">
                 {(() => {
                     const isSeller = (productCount > 0 || courseCount > 0 || sinergyProductCount > 0 || Number(balanceData.total_sales) > 0 || userProfile?.role === 'admin' || userProfile?.is_staff);
 
@@ -423,6 +450,7 @@ const DashboardPage = () => {
                         </div>
                     );
                 })()}
+                </div>
 
                 {/* Stats (Shown only if user sells products or is admin) */}
                 {(() => {
@@ -434,7 +462,7 @@ const DashboardPage = () => {
                     if (!showDigital && !showCourse && !showPhysical) return null;
 
                     return (
-                        <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-6">
+                        <div data-tour="dashboard-stats" className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-6">
                             {showDigital && (
                                 <Link to="/dashboard/digital-products" className="bg-gradient-to-br from-green-500 to-green-700 rounded-xl p-4 text-white">
                                     <span className="material-icons text-2xl mb-1">inventory_2</span>
@@ -467,7 +495,7 @@ const DashboardPage = () => {
 
                 {/* Menu */}
                 <h2 className="font-semibold text-gray-700 mb-3 px-1">Manajemen Bisnis & Personal</h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-10">
+                <div data-tour="dashboard-user-menus" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-10">
                     {(() => {
                         const userRes = JSON.parse(localStorage.getItem('user'));
                         const isAdmin = userRes?.username === 'admin' || userRes?.role === 'admin';
@@ -482,6 +510,7 @@ const DashboardPage = () => {
                             <>
                                 {canAccessLandingPage && (
                                     <Link
+                                        data-tour="menu-landing_pages"
                                         to="/dashboard/landing-pages"
                                         className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-emerald-50 hover:shadow-md transition"
                                     >
@@ -498,6 +527,7 @@ const DashboardPage = () => {
 
                                 {hasAccess('digital_products') && (
                                     <Link
+                                        data-tour="menu-digital_products"
                                         to="/dashboard/digital-products"
                                         className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-gray-50 hover:shadow-md transition"
                                     >
@@ -514,6 +544,7 @@ const DashboardPage = () => {
 
                                 {hasAccess('my_ecourses') && (
                                     <Link
+                                        data-tour="menu-my_ecourses"
                                         to="/dashboard/ecourses"
                                         className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-gray-50 hover:shadow-md transition"
                                     >
@@ -548,6 +579,7 @@ const DashboardPage = () => {
 
                                 {hasAccess('shop_settings') && (
                                     <Link
+                                        data-tour="menu-shop_settings"
                                         to="/dashboard/shop-settings"
                                         className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-gray-50 hover:shadow-md transition"
                                     >
@@ -599,6 +631,7 @@ const DashboardPage = () => {
                                 )}
 
                                 <Link
+                                    data-tour="menu-services"
                                     to="/dashboard/services"
                                     className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-emerald-50 hover:shadow-md transition"
                                 >
@@ -630,6 +663,7 @@ const DashboardPage = () => {
 
                                 {hasAccess('my_events') && (
                                     <Link
+                                        data-tour="menu-my_events"
                                         to="/dashboard/my-events"
                                         className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-indigo-50 hover:shadow-md transition"
                                     >
@@ -664,6 +698,7 @@ const DashboardPage = () => {
 
                                 {hasAccess('zis_routine') && (
                                     <Link
+                                        data-tour="menu-zis"
                                         to="/dashboard/zis"
                                         className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-emerald-50 hover:shadow-md transition"
                                     >
@@ -1142,7 +1177,7 @@ const DashboardPage = () => {
                     if (!canSeeAnyAdminMenu) return null;
 
                     return (
-                        <div className="space-y-10">
+                        <div data-tour="dashboard-admin-section" className="space-y-10">
                             {adminSections.map((section, idx) => {
                                 const visibleItems = section.items.filter(item => item.access);
                                 if (visibleItems.length === 0) return null;
