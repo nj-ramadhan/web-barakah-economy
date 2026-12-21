@@ -355,10 +355,9 @@ const DashboardPage = () => {
                             data-tour="dashboard-replay-tutorial"
                             onClick={() => window.dispatchEvent(new CustomEvent('bae:start-tutorial'))}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold transition"
-                            title="Ulangi Tutorial Dashboard"
+                            title="Bantuan & Tutorial Dashboard"
                         >
-                            <span className="material-icons text-xs">help_outline</span>
-                            <span>Ulangi Tutorial</span>
+                            <span>(? help)</span>
                         </button>
                     </div>
                 </div>
@@ -561,6 +560,7 @@ const DashboardPage = () => {
 
                                 {hasAccess('view_shop') && (
                                     <Link
+                                        data-tour="menu-view_shop"
                                         to={`/store/${userProfile?.shop_name || username}`}
                                         target="_blank"
                                         rel="noopener noreferrer"
@@ -596,6 +596,7 @@ const DashboardPage = () => {
 
                                 {hasAccess('my_testimonials') && (
                                     <div
+                                        data-tour="menu-my_testimonials"
                                         onClick={() => setShowTestimonialModal(true)}
                                         className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-orange-50 hover:shadow-md transition cursor-pointer"
                                     >
@@ -616,6 +617,7 @@ const DashboardPage = () => {
 
                                 {hasAccess('submit_campaign') && (
                                     <Link
+                                        data-tour="menu-submit_campaign"
                                         to="/dashboard/my-campaigns"
                                         className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-red-50 hover:shadow-md transition"
                                     >
@@ -647,6 +649,7 @@ const DashboardPage = () => {
 
                                 {hasAccess('write_article') && (
                                     <Link
+                                        data-tour="menu-write_article"
                                         to="/dashboard/articles"
                                         className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-orange-50 hover:shadow-md transition"
                                     >
@@ -682,6 +685,7 @@ const DashboardPage = () => {
 
                                 {hasAccess('business_data') && (
                                     <Link
+                                        data-tour="menu-business_data"
                                         to="/dashboard/business-data"
                                         className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-emerald-50 hover:shadow-md transition"
                                     >
@@ -715,6 +719,7 @@ const DashboardPage = () => {
 
                                 {hasAccess('sinergy_products') && (isAdmin || sinergyProductCount > 0) && (
                                     <Link
+                                        data-tour="menu-sinergy_products"
                                         to="/dashboard/sinergy/seller"
                                         className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-green-100 hover:shadow-md transition relative"
                                     >
@@ -1183,7 +1188,7 @@ const DashboardPage = () => {
                                 if (visibleItems.length === 0) return null;
 
                                 return (
-                                    <div key={idx} className="admin-category-section">
+                                    <div key={idx} data-tour={`admin-section-${idx}`} className="admin-category-section">
                                         <div className="relative py-4 mb-4">
                                             <div className="absolute inset-0 flex items-center" aria-hidden="true">
                                                 <div className="w-full border-t border-gray-200"></div>
@@ -1200,6 +1205,7 @@ const DashboardPage = () => {
                                             {visibleItems.map((item) => (
                                                 <Link
                                                     key={item.id}
+                                                    data-tour={`admin-menu-${item.id}`}
                                                     to={item.to}
                                                     className={`flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-${item.color}-50 hover:shadow-md transition relative`}
                                                 >

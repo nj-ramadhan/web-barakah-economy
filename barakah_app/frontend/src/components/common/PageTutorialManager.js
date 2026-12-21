@@ -171,7 +171,7 @@ const PageTutorialManager = () => {
     setTourOpen(false);
   };
 
-  // Show compact floating replay button on sub-pages (Dashboard has its own inline small button)
+  // Show compact (? help) button on pages with a tutorial (Dashboard has its own inline button)
   const showFloatingReplay =
     user &&
     hasPageTutorial &&
@@ -183,6 +183,16 @@ const PageTutorialManager = () => {
     !BACK_BUTTON_EXCLUDED.some((p) =>
       p === '/' ? location.pathname === '/' : location.pathname.startsWith(p)
     );
+
+  const showSubBar = showBackButton || showFloatingReplay;
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.body.classList.toggle('bae-has-subbar', Boolean(showSubBar));
+    return () => {
+      document.body.classList.remove('bae-has-subbar');
+    };
+  }, [showSubBar]);
 
   const handleBack = () => {
     if (window.history.length > 1) {
@@ -220,42 +230,52 @@ const PageTutorialManager = () => {
         />
       )}
 
-      {showBackButton && (
-        <div className="fixed bottom-20 left-3 lg:bottom-5 lg:left-5 z-[900]">
-          <button
-            type="button"
-            onClick={handleBack}
-            title="Kembali ke halaman sebelumnya"
-            className="h-8 px-3 rounded-full bg-white/95 hover:bg-gray-100 text-gray-700 border border-gray-200 text-[11px] font-bold shadow-lg backdrop-blur-sm flex items-center gap-1 transition active:scale-95"
-          >
-            <span className="material-icons text-sm">arrow_back</span>
-            <span>Kembali</span>
-          </button>
-        </div>
-      )}
+      {showSubBar && (
+        <div
+          className="fixed left-0 right-0 z-[850] pointer-events-none px-3 lg:px-6 top-[60px] lg:top-[82px]"
+          style={{ marginTop: 'env(safe-area-inset-top, 0px)' }}
+        >
+          <div className="max-w-md lg:max-w-7xl mx-auto flex items-center justify-between gap-2">
+            {/* Left: Back Button */}
+            <div className="pointer-events-auto">
+              {showBackButton && (
+                <button
+                  type="button"
+                  onClick={handleBack}
+                  title="Kembali ke halaman sebelumnya"
+                  className="h-7 px-2.5 rounded-full bg-white/95 hover:bg-gray-100 text-gray-700 border border-gray-200/90 text-[11px] font-bold shadow-md backdrop-blur-sm flex items-center gap-1 transition active:scale-95"
+                >
+                  <span className="material-icons text-[14px]">arrow_back</span>
+                  <span>Kembali</span>
+                </button>
+              )}
+            </div>
 
-      {showFloatingReplay && (
-        <div className="fixed bottom-20 right-3 lg:bottom-5 lg:right-5 z-[900] flex items-center gap-1.5">
-          {admin && activeVideoId && (
-            <button
-              type="button"
-              onClick={() => setVideoModalOpen(true)}
-              title="Video Tutorial Fitur Ini"
-              className="h-8 px-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold shadow-lg flex items-center gap-1 transition active:scale-95"
-            >
-              <span className="material-icons text-sm">ondemand_video</span>
-              <span className="hidden sm:inline">Video</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => startCurrentPageTutorial(true)}
-            title="Ulangi Tutorial Halaman Ini"
-            className="h-8 px-2.5 rounded-full bg-emerald-700/90 hover:bg-emerald-800 text-white text-[11px] font-bold shadow-lg backdrop-blur-sm flex items-center gap-1 transition active:scale-95"
-          >
-            <span className="material-icons text-sm">help_outline</span>
-            <span>Tutorial</span>
-          </button>
+            {/* Right: (? help) & Admin Video */}
+            <div className="pointer-events-auto flex items-center gap-1.5">
+              {showFloatingReplay && admin && activeVideoId && (
+                <button
+                  type="button"
+                  onClick={() => setVideoModalOpen(true)}
+                  title="Video Tutorial Fitur Ini"
+                  className="h-7 px-2.5 rounded-full bg-indigo-600/95 hover:bg-indigo-700 text-white text-[11px] font-bold shadow-md backdrop-blur-sm flex items-center gap-1 transition active:scale-95"
+                >
+                  <span className="material-icons text-[14px]">ondemand_video</span>
+                  <span className="hidden sm:inline">Video</span>
+                </button>
+              )}
+              {showFloatingReplay && (
+                <button
+                  type="button"
+                  onClick={() => startCurrentPageTutorial(true)}
+                  title="Bantuan & Tutorial Halaman Ini"
+                  className="h-7 px-2.5 rounded-full bg-emerald-700/95 hover:bg-emerald-800 text-white text-[11px] font-bold shadow-md backdrop-blur-sm flex items-center gap-1 transition active:scale-95"
+                >
+                  <span>(? help)</span>
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </>

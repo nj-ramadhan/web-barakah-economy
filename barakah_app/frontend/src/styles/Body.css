@@ -16,3 +16,15 @@
   margin: 0 auto;
   padding: 1rem;
 }
+
+@media (max-width: 1023px) {
+  body.bae-has-subbar .body {
+    padding-top: calc(96px + env(safe-area-inset-top, 0px));
+  }
+}
+
+@media (min-width: 1024px) {
+  body.bae-has-subbar main {
+    padding-top: 7.5rem;
+  }
+}
