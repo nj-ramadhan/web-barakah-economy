@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import GameTutorialOverlay from './GameTutorialOverlay';
 import AdminVideoTutorialModal from './AdminVideoTutorialModal';
 import {
@@ -21,8 +21,21 @@ const IGNORED_PREFIXES = [
   '/security',
 ];
 
+const BACK_BUTTON_EXCLUDED = [
+  '/',
+  '/login',
+  '/register',
+  '/lupa-password',
+  '/reset-password',
+  '/widget',
+  '/undangan',
+  '/kirim-undangan',
+  '/security',
+];
+
 const PageTutorialManager = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const [tourOpen, setTourOpen] = useState(false);
   const [tourSteps, setTourSteps] = useState([]);
   const [tourTitle, setTourTitle] = useState('Panduan Fitur');
@@ -165,6 +178,22 @@ const PageTutorialManager = () => {
     location.pathname !== '/dashboard' &&
     !tourOpen;
 
+  const showBackButton =
+    !tourOpen &&
+    !BACK_BUTTON_EXCLUDED.some((p) =>
+      p === '/' ? location.pathname === '/' : location.pathname.startsWith(p)
+    );
+
+  const handleBack = () => {
+    if (window.history.length > 1) {
+      navigate(-1);
+    } else if (location.pathname.startsWith('/dashboard/')) {
+      navigate('/dashboard');
+    } else {
+      navigate('/');
+    }
+  };
+
   return (
     <>
       <GameTutorialOverlay
@@ -189,6 +218,20 @@ const PageTutorialManager = () => {
           onClose={() => setVideoModalOpen(false)}
           initialTutorialId={activeVideoId}
         />
+      )}
+
+      {showBackButton && (
+        <div className="fixed bottom-20 left-3 lg:bottom-5 lg:left-5 z-[900]">
+          <button
+            type="button"
+            onClick={handleBack}
+            title="Kembali ke halaman sebelumnya"
+            className="h-8 px-3 rounded-full bg-white/95 hover:bg-gray-100 text-gray-700 border border-gray-200 text-[11px] font-bold shadow-lg backdrop-blur-sm flex items-center gap-1 transition active:scale-95"
+          >
+            <span className="material-icons text-sm">arrow_back</span>
+            <span>Kembali</span>
+          </button>
+        </div>
       )}
 
       {showFloatingReplay && (

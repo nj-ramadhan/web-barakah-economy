@@ -232,7 +232,7 @@ export const getDashboardTourSteps = (user) => {
   return steps;
 };
 
-// 4. Per-Menu Route Tutorials
+// 4. Per-Menu Route Tutorials (Step-by-step usage guide for EVERY menu)
 export const ROUTE_TUTORIALS = {
   '/profile': {
     id: 'profile',
@@ -241,10 +241,26 @@ export const ROUTE_TUTORIALS = {
     steps: [
       {
         target: null,
-        title: 'Halaman Profil Anda',
+        title: 'Langkah 1: Ringkasan Akun & Biodata',
         description:
-          'Di halaman ini Anda dapat melihat ringkasan biodata, status keanggotaan, riwayat transaksi, dan tombol untuk mengedit profil atau menuju Dashboard.',
+          'Di halaman ini Anda bisa melihat foto profil, status keanggotaan, dan kelengkapan biodata Anda di Barakah Economy.',
         icon: 'account_circle',
+      },
+      {
+        target: 'a[href*="/profile/edit"]',
+        title: 'Langkah 2: Edit Profil',
+        description:
+          'Klik tombol Edit Profil jika ingin memperbarui nomor WhatsApp, alamat lengkap, data pendidikan, atau pekerjaan.',
+        icon: 'edit',
+        optional: true,
+      },
+      {
+        target: 'a[href="/dashboard"]',
+        title: 'Langkah 3: Masuk ke Dashboard',
+        description:
+          'Klik tombol Dashboard untuk mengakses saldo BAE, pengelolaan produk, event, ZIS, dan menu bisnis Anda.',
+        icon: 'dashboard',
+        optional: true,
       },
     ],
   },
@@ -254,6 +270,34 @@ export const ROUTE_TUTORIALS = {
     adminOnly: false,
     steps: PROFILE_EDIT_STEPS,
   },
+  '/dashboard/landing-pages/builder': {
+    id: 'landing_page_builder',
+    title: 'Panduan Editor Landing Page',
+    adminOnly: false,
+    steps: [
+      {
+        target: null,
+        title: 'Langkah 1: Pilih atau Tambah Blok',
+        description:
+          'Tambahkan blok Hero, Produk, Testimoni, FAQ, atau Tombol CTA sesuai kebutuhan halaman promosi Anda.',
+        icon: 'view_quilt',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Atur Teks, Gambar & Warna',
+        description:
+          'Klik bagian yang ingin diubah untuk mengganti teks, mengunggah gambar, atau menyesuaikan warna dan tata letak.',
+        icon: 'palette',
+      },
+      {
+        target: null,
+        title: 'Langkah 3: Simpan & Bagikan Link',
+        description:
+          'Klik Simpan/Publikasikan, lalu salin link landing page Anda untuk dibagikan ke WhatsApp atau media sosial.',
+        icon: 'share',
+      },
+    ],
+  },
   '/dashboard/landing-pages': {
     id: 'landing_pages',
     title: 'Panduan Landing Page Builder',
@@ -261,18 +305,25 @@ export const ROUTE_TUTORIALS = {
     steps: [
       {
         target: null,
-        title: 'Landing Page Builder',
+        title: 'Langkah 1: Kelola Daftar Landing Page',
         description:
-          'Di menu ini Anda bisa membuat halaman landing page kustom untuk promosi produk, jasa, atau event Anda.',
+          'Halaman ini menampilkan seluruh landing page yang sudah Anda buat beserta kuota slot yang tersedia.',
         icon: 'web',
       },
       {
         target: 'button, a[href*="builder"]',
-        title: 'Buat Landing Page Baru',
+        title: 'Langkah 2: Buat Halaman Baru',
         description:
-          'Klik tombol tambah/buat baru untuk membuka editor visual drag-and-drop dan mengatur blok konten sesuai kebutuhan.',
+          'Klik tombol Buat Landing Page untuk merancang halaman promosi produk, jasa, atau event tanpa perlu coding.',
         icon: 'add_circle',
         optional: true,
+      },
+      {
+        target: null,
+        title: 'Langkah 3: Edit, Preview & Salin Link',
+        description:
+          'Anda bisa mengedit ulang halaman kapan saja, melihat pratinjau tampilan HP/Desktop, dan menyalin URL publiknya.',
+        icon: 'link',
       },
     ],
   },
@@ -283,10 +334,24 @@ export const ROUTE_TUTORIALS = {
     steps: [
       {
         target: null,
-        title: 'Kelola Produk Digital',
+        title: 'Langkah 1: Tambah Produk Digital',
         description:
-          'Tambahkan produk digital seperti e-book, template, atau aset digital. Pembeli akan otomatis mendapat akses setelah pembayaran terverifikasi.',
-        icon: 'inventory_2',
+          'Klik tombol Tambah Produk untuk mengunggah e-book, template, software, atau file digital yang ingin Anda jual.',
+        icon: 'add_box',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Atur Harga & Deskripsi',
+        description:
+          'Lengkapi judul, thumbnail menarik, deskripsi manfaat produk, dan tentukan harga jualnya.',
+        icon: 'sell',
+      },
+      {
+        target: null,
+        title: 'Langkah 3: Penjualan Otomatis',
+        description:
+          'Saat pembeli membayar dan terverifikasi, file produk otomatis terbuka untuk pembeli dan saldo masuk ke Saldo BAE Anda.',
+        icon: 'payments',
       },
     ],
   },
@@ -297,10 +362,24 @@ export const ROUTE_TUTORIALS = {
     steps: [
       {
         target: null,
-        title: 'Manajemen E-Course',
+        title: 'Langkah 1: Buat Kelas Baru',
         description:
-          'Buat kelas online, tambahkan bab & materi video, atur harga, dan pantau perkembangan peserta kelas Anda.',
+          'Klik Tambah E-Course untuk membuat kelas online baru, isi judul, kategori, harga, dan poster kelas.',
+        icon: 'school',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Susun Bab & Materi Video',
+        description:
+          'Masuk ke menu Materi pada kelas yang dibuat untuk menambahkan modul video pembelajaran, PDF, atau kuis.',
         icon: 'video_library',
+      },
+      {
+        target: null,
+        title: 'Langkah 3: Pantau Progres Peserta',
+        description:
+          'Gunakan tombol Progres untuk melihat siapa saja peserta yang bergabung dan sejauh mana mereka menyelesaikan materi.',
+        icon: 'insights',
       },
     ],
   },
@@ -311,10 +390,24 @@ export const ROUTE_TUTORIALS = {
     steps: [
       {
         target: null,
-        title: 'Pengaturan Toko',
+        title: 'Langkah 1: Identitas & Tampilan Toko',
         description:
-          'Lengkapi profil toko Anda: nama toko, logo/banner, lokasi pengiriman, pilihan kurir, dan tautan kontak agar pembeli makin percaya.',
+          'Isi nama toko, bio/deskripsi singkat, serta unggah foto profil dan banner toko agar terlihat profesional.',
         icon: 'storefront',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Lokasi & Kurir Pengiriman',
+        description:
+          'Pastikan alamat asal pengiriman dan kurir yang didukung sudah aktif agar ongkos kirim dapat dihitung otomatis saat checkout.',
+        icon: 'local_shipping',
+      },
+      {
+        target: null,
+        title: 'Langkah 3: Simpan Pengaturan',
+        description:
+          'Klik Simpan Pengaturan dan cek pratinjau toko Anda melalui menu Lihat Toko di Dashboard.',
+        icon: 'save',
       },
     ],
   },
@@ -325,10 +418,24 @@ export const ROUTE_TUTORIALS = {
     steps: [
       {
         target: null,
-        title: 'Pengajuan Program Charity',
+        title: 'Langkah 1: Buat Pengajuan Charity',
         description:
-          'Ajukan program penggalangan dana sosial/charity beserta target dana, deskripsi, dan dokumen pendukung untuk ditinjau admin.',
+          'Klik Ajukan Program untuk membuat kampanye penggalangan dana sosial, kemanusiaan, atau dakwah.',
         icon: 'campaign',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Lengkapi Target & Proposal',
+        description:
+          'Masukkan target dana, batas waktu, foto kampanye, serta penjelasan tujuan penyaluran dana secara transparan.',
+        icon: 'description',
+      },
+      {
+        target: null,
+        title: 'Langkah 3: Tunggu Persetujuan Admin',
+        description:
+          'Setelah diajukan, tim admin akan meninjau program Anda. Jika disetujui, kampanye langsung tayang di halaman Charity.',
+        icon: 'verified',
       },
     ],
   },
@@ -339,10 +446,24 @@ export const ROUTE_TUTORIALS = {
     steps: [
       {
         target: null,
-        title: 'Kelola Layanan Jasa',
+        title: 'Langkah 1: Daftarkan Layanan Jasa',
         description:
-          'Tambahkan jasa keahlian Anda (konsultasi, desain, pengembangan, dll), tentukan tarif, dan kelola pesanan yang masuk.',
+          'Klik Tambah Jasa untuk menawarkan keahlian Anda seperti desain, konsultasi, pemrograman, atau jasa lainnya.',
         icon: 'handyman',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Atur Paket Harga & Portofolio',
+        description:
+          'Cantumkan estimasi harga, lama pengerjaan, dan gambar portofolio agar calon klien yakin memilih jasa Anda.',
+        icon: 'work',
+      },
+      {
+        target: null,
+        title: 'Langkah 3: Kelola Pesanan Masuk',
+        description:
+          'Pantau status persetujuan admin dan layani klien yang memesan jasa Anda melalui fitur chat.',
+        icon: 'chat',
       },
     ],
   },
@@ -353,10 +474,24 @@ export const ROUTE_TUTORIALS = {
     steps: [
       {
         target: null,
-        title: 'Editor Artikel',
+        title: 'Langkah 1: Tulis Judul & Kategori',
         description:
-          'Tulis artikel edukatif atau berita komunitas menggunakan editor teks lengkap, tambahkan gambar sampul, lalu publikasikan.',
+          'Masukkan judul artikel yang menarik dan pilih kategori pembahasan yang sesuai.',
+        icon: 'title',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Susun Isi dengan Editor',
+        description:
+          'Gunakan editor teks untuk menulis isi artikel, menyisipkan gambar pendukung, tautan, dan format paragraf yang rapi.',
         icon: 'edit_note',
+      },
+      {
+        target: null,
+        title: 'Langkah 3: Simpan / Publikasikan',
+        description:
+          'Unggah gambar sampul lalu klik Simpan/Terbitkan agar artikel Anda dapat dibaca oleh seluruh anggota komunitas.',
+        icon: 'publish',
       },
     ],
   },
@@ -367,10 +502,129 @@ export const ROUTE_TUTORIALS = {
     steps: [
       {
         target: null,
-        title: 'Kelola Event Anda',
+        title: 'Langkah 1: Ajukan Event Baru',
         description:
-          'Ajukan event baru, edit detail & poster thumbnail, pantau daftar peserta, scan QR kehadiran, hingga unggah foto dokumentasi.',
-        icon: 'celebration',
+          'Klik Ajukan Event untuk membuat acara kajian, seminar, workshop, atau kegiatan komunitas.',
+        icon: 'add_circle',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Edit Detail & Thumbnail',
+        description:
+          'Anda bisa mengedit jadwal, lokasi/link online, form pendaftaran, harga tiket, serta mengganti poster thumbnail kapan saja.',
+        icon: 'edit',
+      },
+      {
+        target: null,
+        title: 'Langkah 3: Kelola Peserta & Scan QR',
+        description:
+          'Buka halaman Peserta untuk memverifikasi pendaftar, export data, dan gunakan Scan QR untuk absensi kehadiran saat acara berlangsung.',
+        icon: 'qr_code_scanner',
+      },
+    ],
+  },
+  '/event/ajukan': {
+    id: 'event_submission',
+    title: 'Panduan Pengajuan & Edit Event',
+    adminOnly: false,
+    steps: [
+      {
+        target: null,
+        title: 'Langkah 1: Informasi Dasar Event',
+        description:
+          'Isi judul event, kategori, tanggal mulai & selesai, serta lokasi (atau centang Online jika melalui Zoom/GMeet).',
+        icon: 'event',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Atur HTM & Form Pendaftaran',
+        description:
+          'Tentukan apakah event Gratis atau Berbayar, lalu susun kolom formulir yang wajib diisi peserta saat mendaftar.',
+        icon: 'list_alt',
+      },
+      {
+        target: null,
+        title: 'Langkah 3: Upload Poster Thumbnail (16:9)',
+        description:
+          'Pilih dan potong gambar poster event dengan rapi, lalu klik Simpan/Ajukan Event.',
+        icon: 'image',
+      },
+    ],
+  },
+  '/event/edit': {
+    id: 'event_edit',
+    title: 'Panduan Edit Event',
+    adminOnly: false,
+    steps: [
+      {
+        target: null,
+        title: 'Langkah 1: Perbarui Data Event',
+        description:
+          'Ubah judul, deskripsi, jadwal, atau kapasitas peserta sesuai kebutuhan terbaru.',
+        icon: 'edit',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Ganti Poster / Galeri',
+        description:
+          'Klik Pilih & Potong Foto Poster jika ingin mengganti thumbnail event, atau tambahkan foto dokumentasi/galeri.',
+        icon: 'image',
+      },
+      {
+        target: null,
+        title: 'Langkah 3: Simpan Perubahan',
+        description:
+          'Scroll ke bagian paling bawah lalu klik Simpan Perubahan agar data terbaru langsung tampil.',
+        icon: 'save',
+      },
+    ],
+  },
+  '/dashboard/event/submissions': {
+    id: 'event_submissions',
+    title: 'Panduan Data Peserta Event',
+    adminOnly: false,
+    steps: [
+      {
+        target: null,
+        title: 'Langkah 1: Cek Daftar Pendaftar',
+        description:
+          'Lihat seluruh peserta yang mendaftar beserta status pembayaran dan data formulir yang mereka isi.',
+        icon: 'groups',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Verifikasi & Input Manual',
+        description:
+          'Setujui pendaftaran yang sudah membayar atau tambahkan peserta secara manual (OTS) jika diperlukan.',
+        icon: 'fact_check',
+      },
+      {
+        target: null,
+        title: 'Langkah 3: Export & Broadcast',
+        description:
+          'Unduh rekap peserta dalam format Excel/CSV atau kirim pengingat acara kepada peserta.',
+        icon: 'download',
+      },
+    ],
+  },
+  '/dashboard/event/scan': {
+    id: 'event_scan',
+    title: 'Panduan Scan QR Absensi Event',
+    adminOnly: false,
+    steps: [
+      {
+        target: null,
+        title: 'Langkah 1: Izinkan Akses Kamera',
+        description:
+          'Pastikan browser diizinkan mengakses kamera perangkat untuk memindai QR Code tiket peserta.',
+        icon: 'photo_camera',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Arahkan ke QR Peserta',
+        description:
+          'Arahkan kamera ke QR Code peserta. Sistem otomatis memverifikasi tiket dan mencatat kehadiran peserta.',
+        icon: 'qr_code_scanner',
       },
     ],
   },
@@ -381,10 +635,24 @@ export const ROUTE_TUTORIALS = {
     steps: [
       {
         target: null,
-        title: 'Pendataan Usaha Anggota',
+        title: 'Langkah 1: Tambah Data Usaha',
         description:
-          'Daftarkan profil usaha Anda agar terdata dalam jaringan partner bisnis resmi Barakah Economy.',
+          'Klik Tambah Usaha untuk mendaftarkan bisnis atau UMKM yang Anda jalankan ke direktori partner BAE.',
         icon: 'handshake',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Lengkapi Profil Usaha',
+        description:
+          'Isi nama usaha, bidang industri, alamat, omzet/skala usaha, serta akun media sosial atau website usaha.',
+        icon: 'store',
+      },
+      {
+        target: null,
+        title: 'Langkah 3: Simpan & Perbarui Berkala',
+        description:
+          'Simpan data agar tim BAE dapat menghubungkan usaha Anda dengan peluang kolaborasi dan jaringan anggota.',
+        icon: 'check_circle',
       },
     ],
   },
@@ -395,10 +663,73 @@ export const ROUTE_TUTORIALS = {
     steps: [
       {
         target: null,
-        title: 'Setoran ZIS Rutin',
+        title: 'Langkah 1: Pilih Pos ZIS & Nominal',
         description:
-          'Pilih jenis Zakat/Infaq/Sedekah, masukkan nominal, transfer ke rekening resmi yang tertera, dan unggah bukti setoran untuk diverifikasi.',
+          'Pilih kategori Zakat, Infaq, atau Sedekah yang ingin Anda tunaikan dan masukkan nominal setorannya.',
         icon: 'payments',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Transfer ke Rekening Resmi',
+        description:
+          'Lakukan transfer ke rekening tujuan yang ditampilkan, lalu unggah bukti transfer sebagai konfirmasi.',
+        icon: 'upload_file',
+      },
+      {
+        target: null,
+        title: 'Langkah 3: Pantau Riwayat & Verifikasi',
+        description:
+          'Lihat status setoran Anda di halaman Riwayat ZIS hingga diverifikasi oleh admin.',
+        icon: 'history',
+      },
+    ],
+  },
+  '/dashboard/zis/history': {
+    id: 'zis_history',
+    title: 'Panduan Riwayat ZIS',
+    adminOnly: false,
+    steps: [
+      {
+        target: null,
+        title: 'Langkah 1: Cek Status Setoran',
+        description:
+          'Pantau seluruh riwayat setoran Zakat, Infaq, dan Sedekah Anda beserta status verifikasinya (Pending / Terverifikasi).',
+        icon: 'history',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Setor Lagi',
+        description:
+          'Klik tombol Tambah Setoran jika ingin melaporkan setoran ZIS bulan berikutnya.',
+        icon: 'add_circle',
+      },
+    ],
+  },
+  '/dashboard/sinergy/seller/orders': {
+    id: 'sinergy_seller_orders',
+    title: 'Panduan Pesanan Toko',
+    adminOnly: false,
+    steps: [
+      {
+        target: null,
+        title: 'Langkah 1: Cek Pesanan Masuk',
+        description:
+          'Lihat daftar pesanan produk fisik dari pembeli yang telah terverifikasi pembayarannya.',
+        icon: 'receipt_long',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Proses & Input Resi',
+        description:
+          'Kemas barang pesanan, kirim melalui kurir yang dipilih pembeli, lalu masukkan nomor resi pengiriman.',
+        icon: 'local_shipping',
+      },
+      {
+        target: null,
+        title: 'Langkah 3: Dana Masuk ke Saldo',
+        description:
+          'Setelah pesanan selesai diterima pembeli, dana penjualan otomatis masuk ke saldo tersedia Anda.',
+        icon: 'account_balance_wallet',
       },
     ],
   },
@@ -409,10 +740,234 @@ export const ROUTE_TUTORIALS = {
     steps: [
       {
         target: null,
-        title: 'Manajemen Produk Fisik',
+        title: 'Langkah 1: Tambah Produk Fisik',
         description:
-          'Tambah produk fisik, atur stok, berat pengiriman, harga, dan proses pesanan pembeli yang masuk.',
+          'Klik Tambah Produk untuk menjual barang fisik. Lengkapi foto, berat (gram), stok, variasi, dan harga.',
         icon: 'inventory',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Pantau Pesanan Masuk',
+        description:
+          'Jika ada notifikasi pesanan baru, buka menu Pesanan Toko untuk memproses pengiriman dan menginput resi.',
+        icon: 'local_shipping',
+      },
+      {
+        target: null,
+        title: 'Langkah 3: Perbarui Stok Berkala',
+        description:
+          'Selalu perbarui jumlah stok dan harga produk Anda agar pembeli mendapatkan informasi yang akurat.',
+        icon: 'edit',
+      },
+    ],
+  },
+  '/chat': {
+    id: 'chat',
+    title: 'Panduan Chat & Konsultasi',
+    adminOnly: false,
+    steps: [
+      {
+        target: null,
+        title: 'Langkah 1: Pilih Konsultan atau Percakapan',
+        description:
+          'Mulai sesi konsultasi baru dengan pakar sesuai kategori, atau lanjutkan percakapan yang sudah ada.',
+        icon: 'chat',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Kirim Pesan Real-Time',
+        description:
+          'Tulis pertanyaan atau lampirkan informasi yang ingin didiskusikan dan dapatkan respons langsung.',
+        icon: 'send',
+      },
+    ],
+  },
+  '/charity': {
+    id: 'charity_public',
+    title: 'Panduan Program Charity',
+    adminOnly: false,
+    steps: [
+      {
+        target: null,
+        title: 'Langkah 1: Pilih Program Kebaikan',
+        description:
+          'Telusuri daftar program sosial dan kemanusiaan yang sedang aktif membutuhkan dukungan.',
+        icon: 'volunteer_activism',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Salurkan Donasi',
+        description:
+          'Buka detail program, klik Donasi Sekarang, pilih nominal, dan selesaikan pembayaran sesuai instruksi.',
+        icon: 'payments',
+      },
+    ],
+  },
+  '/store': {
+    id: 'store_public',
+    title: 'Panduan Toko Sinergy',
+    adminOnly: false,
+    steps: [
+      {
+        target: null,
+        title: 'Langkah 1: Jelajahi Produk Komunitas',
+        description:
+          'Cari dan pilih produk fisik berkualitas dari para pelaku usaha anggota Barakah Economy.',
+        icon: 'storefront',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Masukkan Keranjang & Checkout',
+        description:
+          'Tambahkan produk ke keranjang, pilih alamat & kurir pengiriman, lalu lakukan pembayaran.',
+        icon: 'shopping_cart',
+      },
+    ],
+  },
+  '/jasa': {
+    id: 'jasa_public',
+    title: 'Panduan Layanan Jasa',
+    adminOnly: false,
+    steps: [
+      {
+        target: null,
+        title: 'Langkah 1: Cari Layanan Keahlian',
+        description:
+          'Temukan penyedia jasa profesional dari komunitas BAE sesuai kebutuhan Anda.',
+        icon: 'handyman',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Hubungi & Pesan Jasa',
+        description:
+          'Buka detail jasa untuk melihat portofolio dan tarif, lalu hubungi penyedia jasa untuk memulai kerja sama.',
+        icon: 'chat',
+      },
+    ],
+  },
+  '/academy/ecourse': {
+    id: 'academy_public',
+    title: 'Panduan E-Course Academy',
+    adminOnly: false,
+    steps: [
+      {
+        target: null,
+        title: 'Langkah 1: Pilih Kelas Pembelajaran',
+        description:
+          'Jelajahi berbagai kelas online untuk meningkatkan keterampilan bisnis, teknologi, dan syariah.',
+        icon: 'school',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Daftar & Pelajari Materi',
+        description:
+          'Klik Gabung Kelas, selesaikan pendaftaran, lalu akses seluruh modul video pembelajaran kapan saja.',
+        icon: 'play_circle',
+      },
+    ],
+  },
+  '/articles': {
+    id: 'articles_public',
+    title: 'Panduan Artikel Komunitas',
+    adminOnly: false,
+    steps: [
+      {
+        target: null,
+        title: 'Langkah 1: Baca Artikel Terbaru',
+        description:
+          'Temukan wawasan bisnis, ekonomi syariah, dan berita komunitas dari penulis Barakah Economy.',
+        icon: 'article',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Simpan atau Bagikan',
+        description:
+          'Buka artikel untuk membaca lengkap dan bagikan tautannya ke rekan atau media sosial Anda.',
+        icon: 'share',
+      },
+    ],
+  },
+  '/digital-products': {
+    id: 'digital_products_public',
+    title: 'Panduan Produk Digital',
+    adminOnly: false,
+    steps: [
+      {
+        target: null,
+        title: 'Langkah 1: Pilih Produk Digital',
+        description:
+          'Cari e-book, template, atau perangkat digital yang Anda butuhkan.',
+        icon: 'inventory_2',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Beli & Unduh Instan',
+        description:
+          'Selesaikan pembayaran dan dapatkan akses unduhan file produk digital secara langsung.',
+        icon: 'download',
+      },
+    ],
+  },
+  '/event': {
+    id: 'event_public',
+    title: 'Panduan Event Barakah',
+    adminOnly: false,
+    steps: [
+      {
+        target: null,
+        title: 'Langkah 1: Temukan Event Menarik',
+        description:
+          'Lihat jadwal kajian, seminar, dan kegiatan komunitas yang akan datang atau sedang berlangsung.',
+        icon: 'celebration',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Daftar & Simpan Tiket QR',
+        description:
+          'Buka detail event, isi formulir pendaftaran, dan simpan QR Code tiket Anda untuk absensi kehadiran.',
+        icon: 'qr_code',
+      },
+    ],
+  },
+  '/forum': {
+    id: 'forum_public',
+    title: 'Panduan Forum Diskusi',
+    adminOnly: false,
+    steps: [
+      {
+        target: null,
+        title: 'Langkah 1: Jelajahi Topik Diskusi',
+        description:
+          'Lihat pertanyaan, sharing pengalaman bisnis, dan diskusi hangat antar anggota komunitas.',
+        icon: 'forum',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Buat Topik atau Beri Komentar',
+        description:
+          'Klik Buat Diskusi untuk bertanya/berbagi, atau buka thread yang ada untuk memberikan tanggapan.',
+        icon: 'add_comment',
+      },
+    ],
+  },
+  '/kegiatan': {
+    id: 'kegiatan_public',
+    title: 'Panduan Kegiatan Kami',
+    adminOnly: false,
+    steps: [
+      {
+        target: null,
+        title: 'Langkah 1: Dokumentasi Kegiatan BAE',
+        description:
+          'Lihat rekap berita, galeri foto, dan laporan kegiatan komunitas Barakah Economy yang telah terlaksana.',
+        icon: 'event_note',
+      },
+      {
+        target: null,
+        title: 'Langkah 2: Baca Detail & Beri Apresiasi',
+        description:
+          'Klik kartu kegiatan untuk membaca laporan lengkapnya, memberikan suka, atau membagikan ke media sosial.',
+        icon: 'favorite',
       },
     ],
   },
@@ -1018,27 +1573,70 @@ export const ADMIN_VIDEO_TUTORIALS = [
       'Isi pesan pemberitahuan dan estimasi selesai untuk pengunjung.',
     ],
   },
+  {
+    id: 'live_meet',
+    category: 'Lainnya',
+    title: 'Live Meet Prototype',
+    route: '/live-meet-test',
+    icon: 'videocam',
+    duration: '02:00',
+    videoUrl: '',
+    summary: 'Uji coba fitur video conference Jitsi terintegrasi khusus untuk Administrator.',
+    steps: [
+      'Buka halaman Live Meet Prototype dari menu Admin.',
+      'Masukkan nama ruang rapat dan izinkan akses kamera serta mikrofon.',
+      'Uji kualitas audio, video, dan fitur share screen.',
+    ],
+  },
+  {
+    id: 'expedition_test',
+    category: 'Lainnya',
+    title: 'Uji Coba Ongkir & Ekspedisi',
+    route: '/admin/test-expedition',
+    icon: 'local_shipping',
+    duration: '01:50',
+    videoUrl: '',
+    summary: 'Alat uji coba integrasi API cek ongkos kirim ekspedisi (JNE, POS, TIKI, J&T).',
+    steps: [
+      'Pilih kecamatan asal dan kecamatan tujuan pengiriman.',
+      'Masukkan berat paket dalam gram lalu klik Cek Ongkir untuk melihat respons kurir.',
+    ],
+  },
 ];
+
+// Alias routes for admin pages
+const ADMIN_ROUTE_ALIASES = {
+  '/dashboard/event': 'events',
+  '/admin/role-management': 'roles',
+};
 
 // Helper to match current route with ROUTE_TUTORIALS or ADMIN_VIDEO_TUTORIALS
 export const getTutorialForRoute = (pathname, user) => {
   const admin = isAdminUser(user);
 
-  // 1. Exact or prefix match in user/shared ROUTE_TUTORIALS
-  const matchedKey = Object.keys(ROUTE_TUTORIALS).find(
-    (key) => pathname === key || pathname.startsWith(`${key}/`)
-  );
+  // 1. Exact or prefix match in user/shared ROUTE_TUTORIALS (sorted longest-first so sub-paths match accurately)
+  const matchedKey = Object.keys(ROUTE_TUTORIALS)
+    .sort((a, b) => b.length - a.length)
+    .find((key) => pathname === key || pathname.startsWith(`${key}/`));
+
   if (matchedKey) {
     const cfg = ROUTE_TUTORIALS[matchedKey];
     if (cfg.adminOnly && !admin) return null;
     return cfg;
   }
 
-  // 2. Admin routes: strictly only for admins!
+  // 2. Admin routes & aliases: strictly only for admins!
   if (admin) {
-    const matchedAdminVideo = ADMIN_VIDEO_TUTORIALS.find(
-      (item) => pathname === item.route || pathname.startsWith(`${item.route}/`)
+    const aliasId = Object.keys(ADMIN_ROUTE_ALIASES).find(
+      (alias) => pathname === alias || pathname.startsWith(`${alias}/`)
     );
+
+    const matchedAdminVideo = aliasId
+      ? ADMIN_VIDEO_TUTORIALS.find((item) => item.id === ADMIN_ROUTE_ALIASES[aliasId])
+      : ADMIN_VIDEO_TUTORIALS.slice()
+          .sort((a, b) => b.route.length - a.route.length)
+          .find((item) => pathname === item.route || pathname.startsWith(`${item.route}/`));
+
     if (matchedAdminVideo) {
       return {
         id: `admin_${matchedAdminVideo.id}`,
