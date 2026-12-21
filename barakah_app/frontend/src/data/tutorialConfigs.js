@@ -309,16 +309,6 @@ export const getDashboardTourSteps = (user) => {
         icon: 'people',
         adminOnly: true,
         optional: true,
-      },
-      {
-        id: 'dash-admin-video-hub',
-        target: '[data-tour="admin-video-hub-btn"]',
-        title: 'Pusat Video Tutorial Admin',
-        description:
-          'Klik tombol ini untuk membuka katalog lengkap 40 Video Tutorial per fitur dan per menu khusus Admin.',
-        icon: 'ondemand_video',
-        adminOnly: true,
-        optional: true,
       }
     );
   }

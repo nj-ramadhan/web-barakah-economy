@@ -56,7 +56,6 @@ const GameTutorialOverlay = ({
   steps = [],
   onComplete,
   onSkip,
-  onOpenVideo,
   tutorialTitle = 'Panduan Fitur',
 }) => {
   const navigate = useNavigate();
@@ -121,7 +120,7 @@ const GameTutorialOverlay = ({
     measure();
     const raf = requestAnimationFrame(measure);
     return () => cancelAnimationFrame(raf);
-  }, [isOpen, safeIndex, currentStep, activeSteps.length, onOpenVideo]);
+  }, [isOpen, safeIndex, currentStep, activeSteps.length]);
 
   const updateTargetRect = useCallback(() => {
     if (!isOpen || !currentStep || !currentStep.target) {
@@ -141,15 +140,19 @@ const GameTutorialOverlay = ({
       return;
     }
 
+    const isFixedChrome = Boolean(el.closest('header, nav'));
     const padding = 6;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
+    const isMobile = vw < 1024;
+    const safeTop = isFixedChrome ? 6 : isMobile ? 76 : 86;
+    const safeBottom = isFixedChrome ? vh - 6 : isMobile ? vh - 80 : vh - 12;
 
-    // Clamp spotlight visually inside viewport bounds so box stays readable
-    const clampedTop = Math.max(6, Math.min(vh - 24, rect.top - padding));
+    // Clamp spotlight inside the safe visible band so it never collides with fixed topbar / bottom navbar
+    const clampedTop = Math.max(safeTop, Math.min(safeBottom - 24, rect.top - padding));
     const clampedLeft = Math.max(6, Math.min(vw - 24, rect.left - padding));
     const maxW = Math.max(24, vw - clampedLeft - 6);
-    const maxH = Math.max(24, vh - clampedTop - 6);
+    const maxH = Math.max(24, safeBottom - clampedTop);
 
     setTargetRect({
       top: clampedTop,
@@ -159,10 +162,11 @@ const GameTutorialOverlay = ({
       rawTop: rect.top,
       rawBottom: rect.bottom,
       rawCenterX: rect.left + rect.width / 2,
+      isFixedChrome,
     });
   }, [isOpen, currentStep]);
 
-  // Trigger smooth fade transition on step change & scroll target smoothly into view
+  // Trigger smooth fade transition on step change & scroll target cleanly between topbar and navbar
   useEffect(() => {
     if (!isOpen || !currentStep) return;
 
@@ -174,7 +178,19 @@ const GameTutorialOverlay = ({
     if (currentStep.target) {
       const el = resolveTargetElement(currentStep.target);
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+        const isFixedChrome = Boolean(el.closest('header, nav'));
+        if (!isFixedChrome) {
+          const rect = el.getBoundingClientRect();
+          const vh = window.innerHeight;
+          const isMobile = window.innerWidth < 1024;
+          const safeTop = isMobile ? 88 : 100;
+          const safeBottom = isMobile ? vh - 92 : vh - 32;
+          const safeCenter = safeTop + (safeBottom - safeTop) / 2;
+          const targetCenter = rect.top + rect.height / 2;
+          const scrollDelta = targetCenter - safeCenter;
+          const desiredTop = Math.max(0, window.scrollY + scrollDelta);
+          window.scrollTo({ top: desiredTop, behavior: 'smooth' });
+        }
       }
     }
 
@@ -183,7 +199,7 @@ const GameTutorialOverlay = ({
     const start = performance.now();
     const track = () => {
       updateTargetRect();
-      if (performance.now() - start < 750) {
+      if (performance.now() - start < 850) {
         rafId = requestAnimationFrame(track);
       }
     };
@@ -230,14 +246,18 @@ const GameTutorialOverlay = ({
     }
   };
 
-  // Safe, never-clipped positioning using measured card height
+  // Safe, never-clipped positioning using measured card height & clearing fixed topbar/navbar
   const getCardLayout = () => {
     const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
     const vh = typeof window !== 'undefined' ? window.innerHeight : 760;
+    const isMobile = vw < 1024;
+    const safeTopEdge = isMobile ? 76 : 86;
+    const safeBottomEdge = isMobile ? 80 : 14;
     const margin = 12;
     const gap = 14;
     const cardWidth = Math.min(360, vw - margin * 2);
-    const estHeight = Math.min(cardSize.height || 220, vh - margin * 2);
+    const maxCardHeight = Math.max(180, vh - safeTopEdge - safeBottomEdge - margin);
+    const estHeight = Math.min(cardSize.height || 220, maxCardHeight);
 
     if (!targetRect) {
       return {
@@ -246,15 +266,15 @@ const GameTutorialOverlay = ({
           top: '50%',
           left: '50%',
           width: `${cardWidth}px`,
-          maxHeight: `${vh - margin * 2}px`,
+          maxHeight: `${maxCardHeight}px`,
           transform: 'translate(-50%, -50%)',
         },
         arrowLeft: null,
       };
     }
 
-    const spaceBelow = vh - (targetRect.top + targetRect.height) - margin - gap;
-    const spaceAbove = targetRect.top - margin - gap;
+    const spaceBelow = vh - safeBottomEdge - (targetRect.top + targetRect.height) - gap;
+    const spaceAbove = targetRect.top - safeTopEdge - gap;
 
     let left = targetRect.left + targetRect.width / 2 - cardWidth / 2;
     left = Math.max(margin, Math.min(left, vw - cardWidth - margin));
@@ -271,19 +291,17 @@ const GameTutorialOverlay = ({
       placement = 'above';
       top = targetRect.top - estHeight - gap;
     } else {
-      // Not enough room strictly above or below (e.g. tall element or compact mobile screen):
-      // Pin safely to the bottom (or top) inside viewport bounds so text is ALWAYS 100% visible!
       if (spaceBelow >= spaceAbove) {
         placement = 'bottom-pinned';
-        top = vh - estHeight - margin;
+        top = vh - safeBottomEdge - estHeight;
       } else {
         placement = 'top-pinned';
-        top = margin;
+        top = safeTopEdge + 6;
       }
     }
 
-    // Final hard clamp to guarantee 100% inside viewport
-    top = Math.max(margin, Math.min(top, Math.max(margin, vh - estHeight - margin)));
+    // Final hard clamp inside safe band so topbar & bottom navbar NEVER get covered
+    top = Math.max(safeTopEdge, Math.min(top, Math.max(safeTopEdge, vh - safeBottomEdge - estHeight)));
 
     return {
       placement,
@@ -291,7 +309,7 @@ const GameTutorialOverlay = ({
         top: `${top}px`,
         left: `${left}px`,
         width: `${cardWidth}px`,
-        maxHeight: `${vh - margin * 2}px`,
+        maxHeight: `${maxCardHeight}px`,
         transform: 'translate(0, 0)',
       },
       arrowLeft,
@@ -300,10 +318,14 @@ const GameTutorialOverlay = ({
 
   const { placement, style: cardStyle, arrowLeft } = getCardLayout();
 
+  const isMobileScreen = typeof window !== 'undefined' ? window.innerWidth < 1024 : true;
+  const badgeMinTop = targetRect?.isFixedChrome ? 8 : isMobileScreen ? 80 : 90;
+  const badgeMaxTop = typeof window !== 'undefined' ? window.innerHeight - (isMobileScreen ? 112 : 44) : 640;
+
   const badgeTop = targetRect
-    ? targetRect.top > 46
+    ? targetRect.top - 34 >= badgeMinTop
       ? targetRect.top - 34
-      : Math.min(window.innerHeight - 40, targetRect.top + targetRect.height + 8)
+      : Math.min(badgeMaxTop, targetRect.top + targetRect.height + 8)
     : 0;
 
   const badgeLeft = targetRect
@@ -428,17 +450,6 @@ const GameTutorialOverlay = ({
             />
           ))}
         </div>
-
-        {onOpenVideo && (
-          <button
-            type="button"
-            onClick={onOpenVideo}
-            className="w-full mb-3 py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98]"
-          >
-            <span className="material-icons text-sm">ondemand_video</span>
-            Tonton Video Tutorial Fitur Ini
-          </button>
-        )}
 
         {currentStep.ctaLabel && (
           <button

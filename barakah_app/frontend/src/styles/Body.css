@@ -19,7 +19,7 @@
 
 @media (max-width: 1023px) {
   body.bae-has-subbar .body {
-    padding-top: calc(96px + env(safe-area-inset-top, 0px));
+    padding-top: calc(108px + env(safe-area-inset-top, 0px));
   }
 }
 

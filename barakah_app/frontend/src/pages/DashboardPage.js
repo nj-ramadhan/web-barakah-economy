@@ -337,29 +337,15 @@ const DashboardPage = () => {
             <div className="max-w-6xl mx-auto px-4 py-4 pb-20">
                 <div data-tour="dashboard-header" className="flex flex-wrap items-center justify-between gap-2 mb-6">
                     <h1 className="text-xl font-bold">{t('dashboard.title', 'Dashboard')}</h1>
-                    <div className="flex items-center gap-2">
-                        {(userProfile?.role === 'admin' || userProfile?.is_staff || JSON.parse(localStorage.getItem('user') || '{}')?.role === 'admin' || JSON.parse(localStorage.getItem('user') || '{}')?.username === 'admin') && (
-                            <button
-                                type="button"
-                                data-tour="admin-video-hub-btn"
-                                onClick={() => window.dispatchEvent(new CustomEvent('bae:open-admin-videos'))}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] font-bold transition"
-                                title="Pusat Video Tutorial Admin"
-                            >
-                                <span className="material-icons text-xs">ondemand_video</span>
-                                <span>Video Tutorial</span>
-                            </button>
-                        )}
-                        <button
-                            type="button"
-                            data-tour="dashboard-replay-tutorial"
-                            onClick={() => window.dispatchEvent(new CustomEvent('bae:start-tutorial'))}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold transition"
-                            title="Bantuan & Tutorial Dashboard"
-                        >
-                            <span>(? help)</span>
-                        </button>
-                    </div>
+                    <button
+                        type="button"
+                        data-tour="dashboard-replay-tutorial"
+                        onClick={() => window.dispatchEvent(new CustomEvent('bae:start-tutorial'))}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold transition"
+                        title="Bantuan & Tutorial Dashboard"
+                    >
+                        <span>(? help)</span>
+                    </button>
                 </div>
 
                 {/* Balance Card */}

@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import GameTutorialOverlay from './GameTutorialOverlay';
-import AdminVideoTutorialModal from './AdminVideoTutorialModal';
 import {
   getCurrentUser,
   isAdminUser,
@@ -40,13 +39,10 @@ const PageTutorialManager = () => {
   const [tourSteps, setTourSteps] = useState([]);
   const [tourTitle, setTourTitle] = useState('Panduan Fitur');
   const [activeTourKey, setActiveTourKey] = useState(null);
-  const [activeVideoId, setActiveVideoId] = useState(null);
-  const [videoModalOpen, setVideoModalOpen] = useState(false);
   const [hasPageTutorial, setHasPageTutorial] = useState(false);
 
   const user = getCurrentUser();
   const userId = user?.id || user?.username || 'guest';
-  const admin = isAdminUser(user);
 
   const markTourDone = useCallback(
     (key) => {
@@ -94,7 +90,6 @@ const PageTutorialManager = () => {
         setTourTitle('Mulai Perjalanan');
         setTourSteps(ONBOARDING_STEPS);
         setActiveTourKey('onboarding');
-        setActiveVideoId(null);
         setTourOpen(true);
         return;
       }
@@ -107,7 +102,6 @@ const PageTutorialManager = () => {
           setTourTitle('Panduan Dashboard');
           setTourSteps(getDashboardTourSteps(currentUser));
           setActiveTourKey('dashboard');
-          setActiveVideoId(null);
           setTourOpen(true);
         }
         return;
@@ -133,7 +127,6 @@ const PageTutorialManager = () => {
         setTourTitle(cfg.title);
         setTourSteps(cfg.steps || []);
         setActiveTourKey(cfg.id);
-        setActiveVideoId(cfg.videoTutorial?.id || null);
         setTourOpen(true);
       }
     },
@@ -149,20 +142,13 @@ const PageTutorialManager = () => {
     return () => clearTimeout(timer);
   }, [location.pathname, startCurrentPageTutorial]);
 
-  // Listen to manual replay & admin video hub events
+  // Listen to manual replay event
   useEffect(() => {
     const onStartTutorial = () => startCurrentPageTutorial(true);
-    const onOpenAdminVideos = (e) => {
-      if (!isAdminUser(getCurrentUser())) return;
-      setActiveVideoId(e?.detail?.tutorialId || null);
-      setVideoModalOpen(true);
-    };
 
     window.addEventListener('bae:start-tutorial', onStartTutorial);
-    window.addEventListener('bae:open-admin-videos', onOpenAdminVideos);
     return () => {
       window.removeEventListener('bae:start-tutorial', onStartTutorial);
-      window.removeEventListener('bae:open-admin-videos', onOpenAdminVideos);
     };
   }, [startCurrentPageTutorial]);
 
@@ -212,27 +198,11 @@ const PageTutorialManager = () => {
         tutorialTitle={tourTitle}
         onComplete={handleCloseTour}
         onSkip={handleCloseTour}
-        onOpenVideo={
-          admin && activeVideoId
-            ? () => {
-                setTourOpen(false);
-                setVideoModalOpen(true);
-              }
-            : null
-        }
       />
-
-      {admin && (
-        <AdminVideoTutorialModal
-          isOpen={videoModalOpen}
-          onClose={() => setVideoModalOpen(false)}
-          initialTutorialId={activeVideoId}
-        />
-      )}
 
       {showSubBar && (
         <div
-          className="fixed left-0 right-0 z-[850] pointer-events-none px-3 lg:px-6 top-[60px] lg:top-[82px]"
+          className="fixed left-0 right-0 z-[950] pointer-events-none px-3 lg:px-6 top-[74px] lg:top-[82px]"
           style={{ marginTop: 'env(safe-area-inset-top, 0px)' }}
         >
           <div className="max-w-md lg:max-w-7xl mx-auto flex items-center justify-between gap-2">
@@ -251,19 +221,8 @@ const PageTutorialManager = () => {
               )}
             </div>
 
-            {/* Right: (? help) & Admin Video */}
+            {/* Right: (? help) */}
             <div className="pointer-events-auto flex items-center gap-1.5">
-              {showFloatingReplay && admin && activeVideoId && (
-                <button
-                  type="button"
-                  onClick={() => setVideoModalOpen(true)}
-                  title="Video Tutorial Fitur Ini"
-                  className="h-7 px-2.5 rounded-full bg-indigo-600/95 hover:bg-indigo-700 text-white text-[11px] font-bold shadow-md backdrop-blur-sm flex items-center gap-1 transition active:scale-95"
-                >
-                  <span className="material-icons text-[14px]">ondemand_video</span>
-                  <span className="hidden sm:inline">Video</span>
-                </button>
-              )}
               {showFloatingReplay && (
                 <button
                   type="button"
