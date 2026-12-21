@@ -261,82 +261,52 @@ export const getDashboardTourSteps = (user) => {
   if (admin) {
     steps.push(
       {
-        id: 'dash-admin-section',
-        target: '[data-tour="dashboard-admin-section"]',
-        title: 'Panel Manajemen Admin',
-        description:
-          'Khusus Admin: Area ini berisi seluruh menu pengelolaan Keuangan, Bisnis, Konten, Event, User, Charity, dan Sistem.',
-        icon: 'admin_panel_settings',
-        adminOnly: true,
-        optional: true,
-      },
-      {
-        id: 'dash-admin-cat-finance',
-        target: '[data-tour="admin-section-0"]',
-        title: 'Admin Keuangan & Bisnis',
-        description:
-          'Kelola metode pembayaran (Transfer/QRIS), pencairan saldo, rekap uang masuk, transaksi, serta pengaturan & verifikasi ZIS.',
-        icon: 'account_balance',
-        adminOnly: true,
-        optional: true,
-      },
-      {
-        id: 'dash-admin-cat-business',
-        target: '[data-tour="admin-section-1"]',
-        title: 'Admin Bisnis',
-        description:
-          'Moderasi produk Sinergy, testimoni, produk digital, E-Course, partner bisnis, slot landing page, dan undangan digital.',
-        icon: 'storefront',
-        adminOnly: true,
-        optional: true,
-      },
-      {
-        id: 'dash-admin-cat-content',
-        target: '[data-tour="admin-section-2"]',
-        title: 'Admin Konten & Pengumuman',
-        description:
-          'Kirim Broadcast WA & Email, atur Gateway WA, changelog What\'s New, pop-up pengumuman, Kegiatan Kami, kalender, dan artikel.',
-        icon: 'campaign',
-        adminOnly: true,
-        optional: true,
-      },
-      {
         id: 'dash-admin-cat-event',
-        target: '[data-tour="admin-section-3"]',
-        title: 'Admin Event & Agenda',
+        target: '[data-tour="admin-menu-events"]',
+        title: 'Manajemen Event (Admin)',
         description:
-          'Kelola persetujuan & peserta event, Bingkai Otomatis (Photo Framer), Rekap Global CRM, dan Agenda Rapat Internal.',
+          'Bersebelahan dengan Event Barakah: Admin dapat menyetujui pengajuan event, mengatur peserta, rekap global CRM, dan agenda internal.',
         icon: 'event',
         adminOnly: true,
         optional: true,
       },
       {
-        id: 'dash-admin-cat-user',
-        target: '[data-tour="admin-section-4"]',
-        title: 'Admin User, Role & Kaderisasi',
+        id: 'dash-admin-cat-commerce',
+        target: '[data-tour="admin-menu-admin_sinergy"]',
+        title: 'Moderasi Produk, Jasa & Kelas (Admin)',
         description:
-          'Kelola data lengkap pengguna, atur hak akses Role & Label, serta pantau data kaderisasi anggota.',
+          'Kelola persetujuan produk Sinergy, layanan jasa, seluruh produk digital, E-Course, slot landing page, dan undangan digital.',
+        icon: 'storefront',
+        adminOnly: true,
+        optional: true,
+      },
+      {
+        id: 'dash-admin-cat-finance',
+        target: '[data-tour="admin-menu-payment_settings"]',
+        title: 'Keuangan, Charity & ZIS (Admin)',
+        description:
+          'Kelola metode pembayaran, uang masuk, penarikan dana, verifikasi ZIS, serta persetujuan dan realisasi program charity.',
+        icon: 'account_balance',
+        adminOnly: true,
+        optional: true,
+      },
+      {
+        id: 'dash-admin-cat-content',
+        target: '[data-tour="admin-menu-broadcast_wa"]',
+        title: 'Konten & Broadcast (Admin)',
+        description:
+          'Kelola artikel, testimoni, Kegiatan Kami, pengumuman, Hero Banner, serta Broadcast WhatsApp & Email massal.',
+        icon: 'campaign',
+        adminOnly: true,
+        optional: true,
+      },
+      {
+        id: 'dash-admin-cat-system',
+        target: '[data-tour="admin-menu-users"]',
+        title: 'User, Role & Sistem (Admin)',
+        description:
+          'Kelola data pengguna, hak akses Role & Label, kaderisasi, konsultan, Live Streaming, dan Mode Maintenance.',
         icon: 'people',
-        adminOnly: true,
-        optional: true,
-      },
-      {
-        id: 'dash-admin-cat-charity',
-        target: '[data-tour="admin-section-5"]',
-        title: 'Admin Charity & Jasa',
-        description:
-          'Kelola program charity aktif, persetujuan pengajuan charity & jasa, verifikasi donatur, dan laporan realisasi.',
-        icon: 'volunteer_activism',
-        adminOnly: true,
-        optional: true,
-      },
-      {
-        id: 'dash-admin-cat-other',
-        target: '[data-tour="admin-section-6"]',
-        title: 'Pengaturan Sistem & Lainnya',
-        description:
-          'Moderasi forum, Live Streaming, Hero Banner, Tentang Kami, Partner, Konsultasi, Syarat & Ketentuan, serta Mode Maintenance.',
-        icon: 'settings',
         adminOnly: true,
         optional: true,
       },

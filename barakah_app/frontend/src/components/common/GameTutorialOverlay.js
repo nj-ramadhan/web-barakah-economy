@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 /**
@@ -60,9 +60,12 @@ const GameTutorialOverlay = ({
   tutorialTitle = 'Panduan Fitur',
 }) => {
   const navigate = useNavigate();
+  const cardRef = useRef(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [targetRect, setTargetRect] = useState(null);
   const [activeSteps, setActiveSteps] = useState([]);
+  const [cardSize, setCardSize] = useState({ width: 340, height: 220 });
+  const [stepVisible, setStepVisible] = useState(true);
 
   // Compute active steps (re-runs when DOM settles after async data fetches)
   const computeActiveSteps = useCallback(() => {
@@ -91,9 +94,9 @@ const GameTutorialOverlay = ({
     computeActiveSteps();
 
     // Re-check a few times while async page data (API calls) finishes rendering
-    const t1 = setTimeout(computeActiveSteps, 500);
-    const t2 = setTimeout(computeActiveSteps, 1200);
-    const t3 = setTimeout(computeActiveSteps, 2200);
+    const t1 = setTimeout(computeActiveSteps, 450);
+    const t2 = setTimeout(computeActiveSteps, 1100);
+    const t3 = setTimeout(computeActiveSteps, 2000);
 
     return () => {
       clearTimeout(t1);
@@ -102,7 +105,23 @@ const GameTutorialOverlay = ({
     };
   }, [isOpen, steps, computeActiveSteps]);
 
-  const currentStep = activeSteps[currentIndex] || activeSteps[0] || null;
+  const safeIndex = activeSteps.length > 0 ? Math.min(currentIndex, activeSteps.length - 1) : 0;
+  const currentStep = activeSteps[safeIndex] || null;
+
+  // Measure actual card dimensions so it NEVER overflows or clips text
+  useEffect(() => {
+    if (!isOpen || !cardRef.current) return;
+    const measure = () => {
+      if (!cardRef.current) return;
+      const r = cardRef.current.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        setCardSize({ width: r.width, height: r.height });
+      }
+    };
+    measure();
+    const raf = requestAnimationFrame(measure);
+    return () => cancelAnimationFrame(raf);
+  }, [isOpen, safeIndex, currentStep, activeSteps.length, onOpenVideo]);
 
   const updateTargetRect = useCallback(() => {
     if (!isOpen || !currentStep || !currentStep.target) {
@@ -123,18 +142,34 @@ const GameTutorialOverlay = ({
     }
 
     const padding = 6;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+
+    // Clamp spotlight visually inside viewport bounds so box stays readable
+    const clampedTop = Math.max(6, Math.min(vh - 24, rect.top - padding));
+    const clampedLeft = Math.max(6, Math.min(vw - 24, rect.left - padding));
+    const maxW = Math.max(24, vw - clampedLeft - 6);
+    const maxH = Math.max(24, vh - clampedTop - 6);
+
     setTargetRect({
-      top: Math.max(4, rect.top - padding),
-      left: Math.max(4, rect.left - padding),
-      width: Math.min(window.innerWidth - 8, rect.width + padding * 2),
-      height: rect.height + padding * 2,
+      top: clampedTop,
+      left: clampedLeft,
+      width: Math.min(maxW, rect.width + padding * 2),
+      height: Math.min(maxH, rect.height + padding * 2),
       rawTop: rect.top,
       rawBottom: rect.bottom,
+      rawCenterX: rect.left + rect.width / 2,
     });
   }, [isOpen, currentStep]);
 
+  // Trigger smooth fade transition on step change & scroll target smoothly into view
   useEffect(() => {
     if (!isOpen || !currentStep) return;
+
+    setStepVisible(false);
+    const fadeTimer = requestAnimationFrame(() => {
+      setStepVisible(true);
+    });
 
     if (currentStep.target) {
       const el = resolveTargetElement(currentStep.target);
@@ -143,22 +178,30 @@ const GameTutorialOverlay = ({
       }
     }
 
-    const timer = setTimeout(updateTargetRect, 280);
-    const timer2 = setTimeout(updateTargetRect, 650);
+    // Track spotlight smoothly during & after smooth scrolling
+    let rafId = null;
+    const start = performance.now();
+    const track = () => {
+      updateTargetRect();
+      if (performance.now() - start < 750) {
+        rafId = requestAnimationFrame(track);
+      }
+    };
+    track();
+
     window.addEventListener('resize', updateTargetRect);
     window.addEventListener('scroll', updateTargetRect, true);
 
     return () => {
-      clearTimeout(timer);
-      clearTimeout(timer2);
+      cancelAnimationFrame(fadeTimer);
+      if (rafId) cancelAnimationFrame(rafId);
       window.removeEventListener('resize', updateTargetRect);
       window.removeEventListener('scroll', updateTargetRect, true);
     };
-  }, [isOpen, currentStep, currentIndex, updateTargetRect]);
+  }, [isOpen, currentStep, safeIndex, updateTargetRect]);
 
   if (!isOpen || activeSteps.length === 0 || !currentStep) return null;
 
-  const safeIndex = Math.min(currentIndex, activeSteps.length - 1);
   const isLast = safeIndex === activeSteps.length - 1;
 
   const handleNext = () => {
@@ -187,113 +230,195 @@ const GameTutorialOverlay = ({
     }
   };
 
-  // Position card smartly above or below spotlight so it never hides the highlighted element
-  const getCardStyle = () => {
+  // Safe, never-clipped positioning using measured card height
+  const getCardLayout = () => {
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 760;
+    const margin = 12;
+    const gap = 14;
+    const cardWidth = Math.min(360, vw - margin * 2);
+    const estHeight = Math.min(cardSize.height || 220, vh - margin * 2);
+
     if (!targetRect) {
       return {
-        top: '50%',
-        left: '50%',
-        transform: 'translate(-50%, -50%)',
+        placement: 'center',
+        style: {
+          top: '50%',
+          left: '50%',
+          width: `${cardWidth}px`,
+          maxHeight: `${vh - margin * 2}px`,
+          transform: 'translate(-50%, -50%)',
+        },
+        arrowLeft: null,
       };
     }
 
-    const vh = window.innerHeight;
-    const vw = window.innerWidth;
-    const spaceBelow = vh - (targetRect.top + targetRect.height);
-    const spaceAbove = targetRect.top;
-    const cardWidth = Math.min(360, vw - 24);
+    const spaceBelow = vh - (targetRect.top + targetRect.height) - margin - gap;
+    const spaceAbove = targetRect.top - margin - gap;
 
     let left = targetRect.left + targetRect.width / 2 - cardWidth / 2;
-    left = Math.max(12, Math.min(left, vw - cardWidth - 12));
+    left = Math.max(margin, Math.min(left, vw - cardWidth - margin));
 
-    if (spaceBelow >= 230 || spaceBelow >= spaceAbove) {
-      const top = Math.min(targetRect.top + targetRect.height + 16, vh - 245);
-      return { top: `${Math.max(12, top)}px`, left: `${left}px`, width: `${cardWidth}px` };
+    const arrowLeft = Math.max(24, Math.min(cardWidth - 24, (targetRect.rawCenterX ?? targetRect.left + targetRect.width / 2) - left));
+
+    let top;
+    let placement;
+
+    if (spaceBelow >= estHeight) {
+      placement = 'below';
+      top = targetRect.top + targetRect.height + gap;
+    } else if (spaceAbove >= estHeight) {
+      placement = 'above';
+      top = targetRect.top - estHeight - gap;
     } else {
-      const bottom = vh - targetRect.top + 16;
-      return { bottom: `${Math.max(12, bottom)}px`, left: `${left}px`, width: `${cardWidth}px` };
+      // Not enough room strictly above or below (e.g. tall element or compact mobile screen):
+      // Pin safely to the bottom (or top) inside viewport bounds so text is ALWAYS 100% visible!
+      if (spaceBelow >= spaceAbove) {
+        placement = 'bottom-pinned';
+        top = vh - estHeight - margin;
+      } else {
+        placement = 'top-pinned';
+        top = margin;
+      }
     }
+
+    // Final hard clamp to guarantee 100% inside viewport
+    top = Math.max(margin, Math.min(top, Math.max(margin, vh - estHeight - margin)));
+
+    return {
+      placement,
+      style: {
+        top: `${top}px`,
+        left: `${left}px`,
+        width: `${cardWidth}px`,
+        maxHeight: `${vh - margin * 2}px`,
+        transform: 'translate(0, 0)',
+      },
+      arrowLeft,
+    };
   };
 
+  const { placement, style: cardStyle, arrowLeft } = getCardLayout();
+
   const badgeTop = targetRect
-    ? targetRect.top > 44
+    ? targetRect.top > 46
       ? targetRect.top - 34
       : Math.min(window.innerHeight - 40, targetRect.top + targetRect.height + 8)
     : 0;
+
+  const badgeLeft = targetRect
+    ? Math.min(window.innerWidth - 118, Math.max(10, targetRect.left + 8))
+    : 0;
+
+  const safeTitle = currentStep.title || tutorialTitle || 'Panduan Fitur';
+  const safeDescription =
+    currentStep.description || 'Ikuti sorotan ini untuk memahami fungsi tombol dan informasi di halaman ini.';
 
   return (
     <div data-tutorial-overlay="true" className="fixed inset-0 z-[10050] pointer-events-auto">
       {/* Dark backdrop when no target element */}
       {!targetRect && (
         <div
-          className="fixed inset-0 bg-black/75 backdrop-blur-[2px] transition-opacity"
+          className="fixed inset-0 bg-black/75 backdrop-blur-[2px] transition-opacity duration-300"
           onClick={handleSkip}
         />
       )}
 
-      {/* Spotlight cutout around real UI element */}
+      {/* Smooth Morphing Spotlight Cutout */}
       {targetRect && (
         <>
           <div
-            className="fixed rounded-2xl pointer-events-none transition-all duration-300 ease-out border-2 border-emerald-400"
+            className="fixed rounded-2xl pointer-events-none border-2 border-emerald-400"
             style={{
               top: targetRect.top,
               left: targetRect.left,
               width: targetRect.width,
               height: targetRect.height,
-              boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.74), 0 0 24px 4px rgba(52, 211, 153, 0.65)',
+              boxShadow:
+                '0 0 0 9999px rgba(0, 0, 0, 0.72), 0 0 28px 5px rgba(52, 211, 153, 0.65)',
+              transition:
+                'top 420ms cubic-bezier(0.22, 1, 0.36, 1), left 420ms cubic-bezier(0.22, 1, 0.36, 1), width 420ms cubic-bezier(0.22, 1, 0.36, 1), height 420ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           />
-          {/* Animated Game Pointer Hand */}
+
+          {/* Smooth Floating Pointer Badge */}
           <div
-            className="fixed z-[10052] pointer-events-none animate-bounce flex items-center gap-1 bg-amber-400 text-gray-900 px-2.5 py-1 rounded-full text-[11px] font-black shadow-lg"
+            className="fixed z-[10052] pointer-events-none flex items-center gap-1 bg-amber-400 text-gray-900 px-2.5 py-1 rounded-full text-[11px] font-black shadow-lg"
             style={{
               top: badgeTop,
-              left: Math.min(window.innerWidth - 115, Math.max(8, targetRect.left + 8)),
+              left: badgeLeft,
+              transition:
+                'top 420ms cubic-bezier(0.22, 1, 0.36, 1), left 420ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
           >
-            <span className="material-icons text-sm">touch_app</span>
+            <span className="material-icons text-sm animate-bounce">touch_app</span>
             <span>Lihat sini</span>
           </div>
         </>
       )}
 
-      {/* Game Dialog Card */}
+      {/* Game Dialog Card (Always Clamped & Scrollable if Needed) */}
       <div
-        className="fixed z-[10053] w-[calc(100vw-24px)] max-w-[360px] bg-white rounded-3xl shadow-2xl border-2 border-emerald-500/30 p-5 animate-scale-up"
-        style={getCardStyle()}
+        ref={cardRef}
+        className="fixed z-[10053] bg-white rounded-3xl shadow-2xl border-2 border-emerald-500/35 p-4 sm:p-5 overflow-y-auto"
+        style={{
+          ...cardStyle,
+          transition:
+            'top 420ms cubic-bezier(0.22, 1, 0.36, 1), left 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 350ms cubic-bezier(0.22, 1, 0.36, 1)',
+        }}
       >
+        {/* Directional Pointer Arrow */}
+        {targetRect && placement === 'below' && arrowLeft !== null && (
+          <div
+            className="absolute -top-2 w-3.5 h-3.5 bg-white border-t-2 border-l-2 border-emerald-500/35 rotate-45 pointer-events-none"
+            style={{ left: `${arrowLeft - 7}px` }}
+          />
+        )}
+        {targetRect && placement === 'above' && arrowLeft !== null && (
+          <div
+            className="absolute -bottom-2 w-3.5 h-3.5 bg-white border-b-2 border-r-2 border-emerald-500/35 rotate-45 pointer-events-none"
+            style={{ left: `${arrowLeft - 7}px` }}
+          />
+        )}
+
+        {/* Top bar */}
         <div className="flex items-center justify-between gap-2 mb-3">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider">
-              <span className="material-icons text-xs">sports_esports</span>
-              {tutorialTitle}
-            </span>
-          </div>
-          <span className="text-[11px] font-bold text-gray-400">
+          <span className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider truncate">
+            <span className="material-icons text-xs shrink-0">sports_esports</span>
+            <span className="truncate">{tutorialTitle}</span>
+          </span>
+          <span className="text-[11px] font-bold text-gray-400 shrink-0">
             {safeIndex + 1} / {activeSteps.length}
           </span>
         </div>
 
-        <div className="flex items-start gap-3 mb-4">
+        {/* Step Content with Smooth Fade Transition */}
+        <div
+          className="flex items-start gap-3 mb-4 transition-all duration-300 ease-out"
+          style={{
+            opacity: stepVisible ? 1 : 0,
+            transform: stepVisible ? 'translateY(0)' : 'translateY(6px)',
+          }}
+        >
           <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-green-700 text-white flex items-center justify-center shrink-0 shadow-md">
             <span className="material-icons text-xl">{currentStep.icon || 'lightbulb'}</span>
           </div>
           <div className="flex-1 min-w-0">
-            <h4 className="font-black text-gray-900 text-sm leading-snug mb-1">
-              {currentStep.title}
+            <h4 className="font-black text-gray-900 text-sm leading-snug mb-1 break-words">
+              {safeTitle}
             </h4>
-            <p className="text-xs text-gray-600 leading-relaxed">
-              {currentStep.description}
+            <p className="text-xs text-gray-600 leading-relaxed break-words">
+              {safeDescription}
             </p>
           </div>
         </div>
 
+        {/* Progress Dots */}
         <div className="flex items-center gap-1 mb-4">
           {activeSteps.map((s, idx) => (
             <div
               key={s.id || idx}
-              className={`h-1.5 rounded-full transition-all ${
+              className={`h-1.5 rounded-full transition-all duration-300 ${
                 idx === safeIndex
                   ? 'flex-1 bg-emerald-600'
                   : idx < safeIndex
@@ -308,7 +433,7 @@ const GameTutorialOverlay = ({
           <button
             type="button"
             onClick={onOpenVideo}
-            className="w-full mb-3 py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center gap-1.5 transition"
+            className="w-full mb-3 py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98]"
           >
             <span className="material-icons text-sm">ondemand_video</span>
             Tonton Video Tutorial Fitur Ini
@@ -319,18 +444,19 @@ const GameTutorialOverlay = ({
           <button
             type="button"
             onClick={handleCta}
-            className="w-full mb-3 py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-green-700 hover:from-emerald-700 hover:to-green-800 text-white text-xs font-black shadow-md flex items-center justify-center gap-1.5 transition"
+            className="w-full mb-3 py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-green-700 hover:from-emerald-700 hover:to-green-800 text-white text-xs font-black shadow-md flex items-center justify-center gap-1.5 transition active:scale-[0.98]"
           >
             <span>{currentStep.ctaLabel}</span>
             <span className="material-icons text-sm">arrow_forward</span>
           </button>
         )}
 
+        {/* Controls */}
         <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-100">
           <button
             type="button"
             onClick={handleSkip}
-            className="px-3 py-1.5 rounded-xl text-xs font-bold text-gray-500 hover:text-gray-800 hover:bg-gray-100 transition"
+            className="px-3 py-1.5 rounded-xl text-xs font-bold text-gray-500 hover:text-gray-800 hover:bg-gray-100 transition active:scale-95"
           >
             Lewati
           </button>
@@ -340,7 +466,7 @@ const GameTutorialOverlay = ({
               <button
                 type="button"
                 onClick={handlePrev}
-                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 transition"
+                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-gray-100 text-gray-700 hover:bg-gray-200 transition active:scale-95"
               >
                 Kembali
               </button>
@@ -348,7 +474,7 @@ const GameTutorialOverlay = ({
             <button
               type="button"
               onClick={handleNext}
-              className="px-4 py-1.5 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition"
+              className="px-4 py-1.5 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition active:scale-95"
             >
               {isLast ? 'Selesai' : 'Lanjut'}
             </button>

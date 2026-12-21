@@ -492,258 +492,7 @@ const DashboardPage = () => {
                     );
                 })()}
 
-                {/* Menu */}
-                <h2 className="font-semibold text-gray-700 mb-3 px-1">Manajemen Bisnis & Personal</h2>
-                <div data-tour="dashboard-user-menus" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-10">
-                    {(() => {
-                        const userRes = JSON.parse(localStorage.getItem('user'));
-                        const isAdmin = userRes?.username === 'admin' || userRes?.role === 'admin';
-                        const accessibleMenus = Array.isArray(userProfile?.accessible_menus)
-                            ? userProfile.accessible_menus
-                            : (userRes?.accessible_menus || []);
-                        // Helper to check if user has custom role access OR if it's a default menu (for now let's make it strict per user request)
-                        const hasAccess = (menuKey) => isAdmin || accessibleMenus.includes(menuKey) || accessibleMenus.includes('*');
-                        const canAccessLandingPage = isAdmin || userProfile?.is_verified_member || userRes?.is_verified_member || userProfile?.role === 'seller' || userRes?.role === 'seller' || hasAccess('landing_page_builder');
-
-                        return (
-                            <>
-                                {canAccessLandingPage && (
-                                    <Link
-                                        data-tour="menu-landing_pages"
-                                        to="/dashboard/landing-pages"
-                                        className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-emerald-50 hover:shadow-md transition"
-                                    >
-                                        <div className="w-12 h-12 bg-emerald-100 rounded-xl flex items-center justify-center">
-                                            <span className="material-icons text-emerald-700">web</span>
-                                        </div>
-                                        <div className="flex-1">
-                                            <h3 className="font-bold text-gray-800 text-sm">Landing Page Builder</h3>
-                                            <p className="text-[11px] text-gray-500">Buat & kustomisasi landing page toko / produk Anda</p>
-                                        </div>
-                                        <span className="material-icons text-gray-400">chevron_right</span>
-                                    </Link>
-                                )}
-
-                                {hasAccess('digital_products') && (
-                                    <Link
-                                        data-tour="menu-digital_products"
-                                        to="/dashboard/digital-products"
-                                        className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-gray-50 hover:shadow-md transition"
-                                    >
-                                        <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center">
-                                            <span className="material-icons text-green-700">inventory_2</span>
-                                        </div>
-                                        <div className="flex-1">
-                                            <h3 className="font-bold text-gray-800 text-sm">Produk Digital Saya</h3>
-                                            <p className="text-[11px] text-gray-500">Kelola dan jual produk digital Anda</p>
-                                        </div>
-                                        <span className="material-icons text-gray-400">chevron_right</span>
-                                    </Link>
-                                )}
-
-                                {hasAccess('my_ecourses') && (
-                                    <Link
-                                        data-tour="menu-my_ecourses"
-                                        to="/dashboard/ecourses"
-                                        className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-gray-50 hover:shadow-md transition"
-                                    >
-                                        <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
-                                            <span className="material-icons text-blue-700">video_library</span>
-                                        </div>
-                                        <div className="flex-1">
-                                            <h3 className="font-bold text-gray-800 text-sm">E-Course Saya</h3>
-                                            <p className="text-[11px] text-gray-500">Buat dan kelola video pembelajaran</p>
-                                        </div>
-                                        <span className="material-icons text-gray-400">chevron_right</span>
-                                    </Link>
-                                )}
-
-                                {hasAccess('view_shop') && (
-                                    <Link
-                                        data-tour="menu-view_shop"
-                                        to={`/store/${userProfile?.shop_name || username}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-gray-50 hover:shadow-md transition"
-                                    >
-                                        <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
-                                            <span className="material-icons text-purple-700">visibility</span>
-                                        </div>
-                                        <div className="flex-1">
-                                            <h3 className="font-bold text-gray-800 text-sm">Lihat Toko</h3>
-                                            <p className="text-[11px] text-gray-500">Pratinjau toko Anda</p>
-                                        </div>
-                                        <span className="material-icons text-gray-400">open_in_new</span>
-                                    </Link>
-                                )}
-
-                                {hasAccess('shop_settings') && (
-                                    <Link
-                                        data-tour="menu-shop_settings"
-                                        to="/dashboard/shop-settings"
-                                        className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-gray-50 hover:shadow-md transition"
-                                    >
-                                        <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center">
-                                            <span className="material-icons text-orange-700">storefront</span>
-                                        </div>
-                                        <div className="flex-1">
-                                            <h3 className="font-bold text-gray-800 text-sm">Pengaturan Toko</h3>
-                                            <p className="text-[11px] text-gray-500">Dandani tampilan dan tautan toko Anda</p>
-                                        </div>
-                                        <span className="material-icons text-gray-400">chevron_right</span>
-                                    </Link>
-                                )}
-
-                                {hasAccess('my_testimonials') && (
-                                    <div
-                                        data-tour="menu-my_testimonials"
-                                        onClick={() => setShowTestimonialModal(true)}
-                                        className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-orange-50 hover:shadow-md transition cursor-pointer"
-                                    >
-                                        <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center">
-                                            <span className="material-icons text-orange-700">rate_review</span>
-                                        </div>
-                                        <div className="flex-1">
-                                            <h3 className="font-bold text-gray-800 text-sm">Testimoni Saya</h3>
-                                            <p className="text-[11px] text-gray-500">
-                                                {myTestimonial
-                                                    ? (myTestimonial.is_approved ? 'Testimoni Anda sudah tayang' : 'Menunggu moderasi admin')
-                                                    : 'Berikan ulasan Anda tentang Barakah App'}
-                                            </p>
-                                        </div>
-                                        <span className="material-icons text-gray-400">{myTestimonial ? 'edit' : 'add'}</span>
-                                    </div>
-                                )}
-
-                                {hasAccess('submit_campaign') && (
-                                    <Link
-                                        data-tour="menu-submit_campaign"
-                                        to="/dashboard/my-campaigns"
-                                        className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-red-50 hover:shadow-md transition"
-                                    >
-                                        <div className="w-12 h-12 bg-red-100 rounded-xl flex items-center justify-center">
-                                            <span className="material-icons text-red-700">campaign</span>
-                                        </div>
-                                        <div className="flex-1">
-                                            <h3 className="font-bold text-gray-800 text-sm">Ajukan Charity</h3>
-                                            <p className="text-[11px] text-gray-500">Buat dan pantau pengajuan program charity Anda</p>
-                                        </div>
-                                        <span className="material-icons text-gray-400">chevron_right</span>
-                                    </Link>
-                                )}
-
-                                <Link
-                                    data-tour="menu-services"
-                                    to="/dashboard/services"
-                                    className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-emerald-50 hover:shadow-md transition"
-                                >
-                                    <div className="w-12 h-12 bg-emerald-100 rounded-xl flex items-center justify-center">
-                                        <span className="material-icons text-emerald-700">handyman</span>
-                                    </div>
-                                    <div className="flex-1">
-                                        <h3 className="font-bold text-gray-800 text-sm">Produk Jasa Saya</h3>
-                                        <p className="text-[11px] text-gray-500">Kelola dan tawarkan layanan keahlian Anda</p>
-                                    </div>
-                                    <span className="material-icons text-gray-400">chevron_right</span>
-                                </Link>
-
-                                {hasAccess('write_article') && (
-                                    <Link
-                                        data-tour="menu-write_article"
-                                        to="/dashboard/articles"
-                                        className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-orange-50 hover:shadow-md transition"
-                                    >
-                                        <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center">
-                                            <span className="material-icons text-orange-700">edit_note</span>
-                                        </div>
-                                        <div className="flex-1">
-                                            <h3 className="font-bold text-gray-800 text-sm">Tulis Article</h3>
-                                            <p className="text-[11px] text-gray-500">Buat dan kelola artikel dengan editor rich text</p>
-                                        </div>
-                                        <span className="material-icons text-gray-400">chevron_right</span>
-                                    </Link>
-                                )}
-
-                                {hasAccess('my_events') && (
-                                    <Link
-                                        data-tour="menu-my_events"
-                                        to="/dashboard/my-events"
-                                        className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-indigo-50 hover:shadow-md transition"
-                                    >
-                                        <div className="w-12 h-12 bg-indigo-100 rounded-xl flex items-center justify-center">
-                                            <span className="material-icons text-indigo-700">celebration</span>
-                                        </div>
-                                        <div className="flex-1">
-                                            <h3 className="font-bold text-gray-800 text-sm">Event Barakah</h3>
-                                            <p className="text-[11px] text-gray-500">Kelola pendaftaran dan pengajuan event Anda</p>
-                                        </div>
-                                        <span className="material-icons text-gray-400">chevron_right</span>
-                                    </Link>
-                                )}
-
-
-
-                                {hasAccess('business_data') && (
-                                    <Link
-                                        data-tour="menu-business_data"
-                                        to="/dashboard/business-data"
-                                        className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-emerald-50 hover:shadow-md transition"
-                                    >
-                                        <div className="w-12 h-12 bg-emerald-100 rounded-xl flex items-center justify-center">
-                                            <span className="material-icons text-emerald-700">handshake</span>
-                                        </div>
-                                        <div className="flex-1">
-                                            <h3 className="font-bold text-gray-800 text-sm">Pendataan Partner Bisnis</h3>
-                                            <p className="text-[11px] text-gray-500">Daftarkan usaha Anda sebagai partner resmi BAE</p>
-                                        </div>
-                                        <span className="material-icons text-gray-400">chevron_right</span>
-                                    </Link>
-                                )}
-
-                                {hasAccess('zis_routine') && (
-                                    <Link
-                                        data-tour="menu-zis"
-                                        to="/dashboard/zis"
-                                        className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-emerald-50 hover:shadow-md transition"
-                                    >
-                                        <div className="w-12 h-12 bg-emerald-100 rounded-xl flex items-center justify-center">
-                                            <span className="material-icons text-emerald-700">payments</span>
-                                        </div>
-                                        <div className="flex-1">
-                                            <h3 className="font-bold text-gray-800 text-sm">ZIS Rutin</h3>
-                                            <p className="text-[11px] text-gray-500">Setoran zakat, infaq, dan sedekah bulanan</p>
-                                        </div>
-                                        <span className="material-icons text-gray-400">chevron_right</span>
-                                    </Link>
-                                )}
-
-                                {hasAccess('sinergy_products') && (isAdmin || sinergyProductCount > 0) && (
-                                    <Link
-                                        data-tour="menu-sinergy_products"
-                                        to="/dashboard/sinergy/seller"
-                                        className="flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-green-100 hover:shadow-md transition relative"
-                                    >
-                                        {sinergyPendingCount > 0 && (
-                                            <div className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center border-2 border-white shadow-sm z-10 animate-bounce">
-                                                {sinergyPendingCount}
-                                            </div>
-                                        )}
-                                        <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center">
-                                            <span className="material-icons text-green-700">inventory</span>
-                                        </div>
-                                        <div className="flex-1">
-                                            <h3 className="font-bold text-gray-800 text-sm">Produk Toko</h3>
-                                            <p className="text-[11px] text-gray-500">Kelola dan tambah produk fisik Anda</p>
-                                        </div>
-                                        <span className="material-icons text-gray-400">chevron_right</span>
-                                    </Link>
-                                )}
-                            </>
-                        );
-                    })()}
-                </div>
-
-                {/* Admin Management Section */}
+                {/* Menu Terpadu (Dikelompokkan berdasarkan domain, tetap 100% sesuai hak akses role) */}
                 {(() => {
                     const userRes = JSON.parse(localStorage.getItem('user'));
                     const isAdmin = userRes?.username === 'admin' || userRes?.role === 'admin' || userRes?.profile?.role === 'admin' || userProfile?.role === 'admin' || userRes?.is_staff;
@@ -751,486 +500,742 @@ const DashboardPage = () => {
                         ? userProfile.accessible_menus
                         : (userRes?.accessible_menus || []);
                     const hasAccess = (menuKey) => isAdmin || accessibleMenus.includes(menuKey) || accessibleMenus.includes('*');
+                    const canAccessLandingPage = isAdmin || userProfile?.is_verified_member || userRes?.is_verified_member || userProfile?.role === 'seller' || userRes?.role === 'seller' || hasAccess('landing_page_builder');
 
+                    const COLOR_STYLES = {
+                        emerald: { bg: 'bg-emerald-100', text: 'text-emerald-700', border: 'border-emerald-50' },
+                        green: { bg: 'bg-green-100', text: 'text-green-700', border: 'border-green-50' },
+                        blue: { bg: 'bg-blue-100', text: 'text-blue-700', border: 'border-blue-50' },
+                        purple: { bg: 'bg-purple-100', text: 'text-purple-700', border: 'border-purple-50' },
+                        orange: { bg: 'bg-orange-100', text: 'text-orange-700', border: 'border-orange-50' },
+                        red: { bg: 'bg-red-100', text: 'text-red-700', border: 'border-red-50' },
+                        indigo: { bg: 'bg-indigo-100', text: 'text-indigo-700', border: 'border-indigo-50' },
+                        teal: { bg: 'bg-teal-100', text: 'text-teal-700', border: 'border-teal-50' },
+                        pink: { bg: 'bg-pink-100', text: 'text-pink-700', border: 'border-pink-50' },
+                        amber: { bg: 'bg-amber-100', text: 'text-amber-700', border: 'border-amber-50' },
+                        slate: { bg: 'bg-slate-100', text: 'text-slate-700', border: 'border-slate-100' },
+                        cyan: { bg: 'bg-cyan-100', text: 'text-cyan-700', border: 'border-cyan-50' },
+                        violet: { bg: 'bg-violet-100', text: 'text-violet-700', border: 'border-violet-50' },
+                    };
 
-                    const adminSections = [
+                    const dashboardGroups = [
                         {
-                            title: 'Admin Keuangan & Bisnis',
+                            key: 'event',
+                            title: 'Event & Agenda',
                             items: [
                                 {
-                                    id: 'payment_settings',
-                                    access: isAdmin || hasAccess('payment_settings'),
-                                    to: '/dashboard/admin/payment-settings',
-                                    icon: 'qr_code_2',
-                                    color: 'emerald',
-                                    title: 'Pengaturan Metode Pembayaran',
-                                    desc: 'Atur metode pembayaran (Bukti Transfer / DynaQRIS)'
-                                },
-                                {
-                                    id: 'withdrawals',
-                                    access: hasAccess('withdrawals'),
-                                    to: '/dashboard/admin/withdrawals',
-                                    icon: 'payments',
-                                    color: 'orange',
-                                    title: 'Manajemen Penarikan',
-                                    desc: 'Proses pengajuan dana dari user (Admin)',
-                                    badge: managementStats.withdrawals
-                                },
-                                {
-                                    id: 'incoming_funds',
-                                    access: isAdmin || hasAccess('transactions') || hasAccess('incoming_funds'),
-                                    to: '/dashboard/admin/incoming-funds',
-                                    icon: 'account_balance',
-                                    color: 'emerald',
-                                    title: 'Manajemen Uang Masuk',
-                                    desc: 'Tracking & Rekapitulasi seluruh uang masuk (Event, Charity, Kelas, Digital, Toko)'
-                                },
-                                {
-                                    id: 'transactions',
-                                    access: hasAccess('transactions'),
-                                    to: '/dashboard/admin/transactions',
-                                    icon: 'receipt_long',
-                                    color: 'green',
-                                    title: 'Riwayat Transaksi',
-                                    desc: 'Pantau semua transaksi (Digital & Course)'
-                                },
-                                {
-                                    id: 'zis_config',
-                                    access: hasAccess('zis_management'),
-                                    to: '/dashboard/admin/zis-config',
-                                    icon: 'settings_applications',
-                                    color: 'slate',
-                                    title: 'Pengaturan ZIS',
-                                    desc: 'Atur kategori pos dan rekening ZIS (Admin)'
-                                },
-                                {
-                                    id: 'zis_verify',
-                                    access: hasAccess('zis_management'),
-                                    to: '/dashboard/admin/zis-verify',
-                                    icon: 'fact_check',
-                                    color: 'green',
-                                    title: 'Verifikasi ZIS',
-                                    desc: 'Validasi laporan setoran anggota (Admin)'
-                                }
-                            ]
-                        },
-                        {
-                            title: 'Admin Bisnis',
-                            items: [
-                                {
-                                    id: 'admin_sinergy',
-                                    access: hasAccess('admin_sinergy'),
-                                    to: '/dashboard/admin/sinergy',
-                                    icon: 'storefront',
-                                    color: 'emerald',
-                                    title: 'Manajemen Produk',
-                                    desc: 'Persetujuan dan manajemen seluruh produk fisik (Admin)',
-                                    badge: managementStats.admin_sinergy
-                                },
-                                {
-                                    id: 'testimonials',
-                                    access: hasAccess('testimonials'),
-                                    to: '/dashboard/admin/testimonials',
-                                    icon: 'rate_review',
-                                    color: 'orange',
-                                    title: 'Manajemen Testimoni',
-                                    desc: 'Moderasi dan tambah testimoni (Admin)',
-                                    badge: managementStats.testimonials
-                                },
-                                {
-                                    id: 'all_products',
-                                    access: hasAccess('all_products'),
-                                    to: '/dashboard/admin/all-products',
-                                    icon: 'inventory',
-                                    color: 'emerald',
-                                    title: 'Semua Produk Digital',
-                                    desc: 'Pantau dan kelola produk semua user (Admin)'
-                                },
-                                {
-                                    id: 'all_courses',
-                                    access: hasAccess('all_courses'),
-                                    to: '/dashboard/admin/all-courses',
-                                    icon: 'video_library',
-                                    color: 'blue',
-                                    title: 'Semua E-Course',
-                                    desc: 'Pantau dan kelola course semua user (Admin)'
-                                },
-                                {
-                                    id: 'admin_business_partners',
-                                    access: hasAccess('partners'),
-                                    to: '/dashboard/admin/business-partners',
-                                    icon: 'handshake',
-                                    color: 'green',
-                                    title: 'Manajemen Partner Bisnis',
-                                    desc: 'Kurasi dan kelola data usaha anggota BAE (Admin)'
-                                },
-                                {
-                                    id: 'landing_page_settings',
-                                    access: isAdmin || hasAccess('admin_landing_pages'),
-                                    to: '/dashboard/admin/landing-page-settings',
-                                    icon: 'tune',
-                                    color: 'emerald',
-                                    title: 'Pengaturan Slot Landing Page',
-                                    desc: 'Atur harga slot tambahan & pantau landing page seller (Admin)'
-                                },
-                                {
-                                    id: 'digital_invitations',
-                                    access: isAdmin || hasAccess('digital_invitations'),
-                                    to: '/dashboard/admin/invitations',
-                                    icon: 'mark_email_read',
-                                    color: 'amber',
-                                    title: 'Undangan Digital & Template',
-                                    desc: 'Template Generator Drag & Drop dan pembuatan undangan unik untuk klien (Admin)'
-                                }
-                            ]
-                        },
-                        {
-                            title: 'Admin Konten & Pengumuman',
-                            items: [
-                                {
-                                    id: 'broadcast_wa',
-                                    access: isAdmin || hasAccess('broadcast_wa') || hasAccess('announcements'),
-                                    to: '/dashboard/admin/broadcast-wa',
-                                    icon: 'send_to_mobile',
-                                    color: 'emerald',
-                                    title: 'Broadcast WhatsApp',
-                                    desc: 'Kirim pesan massal multi-nomor dengan jeda acak 1-4s anti-ban (Admin)'
-                                },
-                                {
-                                    id: 'broadcast_email',
-                                    access: isAdmin || hasAccess('broadcast_email') || hasAccess('announcements'),
-                                    to: '/dashboard/admin/broadcast-email',
-                                    icon: 'mark_email_unread',
-                                    color: 'blue',
-                                    title: 'Broadcast Email & Newsletter',
-                                    desc: 'Blasting email massal dengan dekorasi penawaran/newsletter, attachment file/gambar, live preview & anti-ban'
-                                },
-                                {
-                                    id: 'whatsapp_settings',
-                                    access: isAdmin,
-                                    to: '/dashboard/admin/whatsapp-settings',
-                                    icon: 'phonelink_setup',
-                                    color: 'teal',
-                                    title: 'Pengaturan Gateway WhatsApp',
-                                    desc: 'Pilih nomor WhatsApp pengirim utama untuk notifikasi otomatis seluruh sistem (Admin)'
-                                },
-                                {
-                                    id: 'whats_new',
-                                    access: isAdmin || hasAccess('announcements') || hasAccess('whats_new'),
-                                    to: '/dashboard/admin/whats-new',
-                                    icon: 'auto_awesome',
+                                    id: 'my_events',
+                                    tourKey: 'menu-my_events',
+                                    access: hasAccess('my_events'),
+                                    to: '/dashboard/my-events',
+                                    icon: 'celebration',
                                     color: 'indigo',
-                                    title: "What's New & Changelog",
-                                    desc: 'Kelola rilis fitur baru, update sistem, dan preview pengumuman (Admin)'
+                                    title: 'Event Barakah',
+                                    desc: 'Kelola pendaftaran dan pengajuan event Anda',
                                 },
-                                {
-                                    id: 'announcements',
-                                    access: hasAccess('announcements'),
-                                    to: '/dashboard/admin/announcements',
-                                    icon: 'campaign',
-                                    color: 'blue',
-                                    title: 'Manajemen Pengumuman',
-                                    desc: 'Kelola pop-up pengumuman & iklan aplikasi (Admin)'
-                                },
-
-                                {
-                                    id: 'activities',
-                                    access: hasAccess('activities'),
-                                    to: '/dashboard/admin/activities',
-                                    icon: 'event_note',
-                                    color: 'green',
-                                    title: 'Manajemen Kegiatan',
-                                    desc: 'Kelola berita dan kegiatan komunitas (Admin)'
-                                },
-                                {
-                                    id: 'activity_calendar',
-                                    access: hasAccess('activities'),
-                                    to: '/dashboard/admin/calendar',
-                                    icon: 'calendar_month',
-                                    color: 'indigo',
-                                    title: 'Kalender Kegiatan',
-                                    desc: 'Pantau jadwal event & charity (Admin)'
-                                },
-                                {
-                                    id: 'articles',
-                                    access: hasAccess('articles'),
-                                    to: '/dashboard/admin/articles',
-                                    icon: 'article',
-                                    color: 'orange',
-                                    title: 'Manajemen Artikel',
-                                    desc: 'Kelola semua artikel yang terbit (Admin)'
-                                }
-                            ]
-                        },
-                        {
-                            title: 'Admin Event',
-                            items: [
                                 {
                                     id: 'events',
+                                    tourKey: 'admin-menu-events',
                                     access: hasAccess('admin_events'),
                                     to: '/dashboard/admin/events',
                                     icon: 'event',
                                     color: 'teal',
                                     title: 'Manajemen Event',
                                     desc: 'Kelola pendaftaran dan detail event (Admin)',
-                                    badge: managementStats.admin_events
-                                },
-                                {
-                                    id: 'photo_framer',
-                                    access: hasAccess('photo_framer'),
-                                    to: '/dashboard/admin/photo-framer',
-                                    icon: 'filter_frames',
-                                    color: 'pink',
-                                    title: 'Bingkai Otomatis',
-                                    desc: 'Pasang bingkai ke banyak foto sekaligus (Batch)'
+                                    badge: managementStats.admin_events,
+                                    isAdminItem: true,
                                 },
                                 {
                                     id: 'event_recap',
+                                    tourKey: 'admin-menu-event_recap',
                                     access: hasAccess('admin_events'),
                                     to: '/dashboard/admin/event-recap',
                                     icon: 'groups',
                                     color: 'emerald',
                                     title: 'Rekap Global',
-                                    desc: 'Data seluruh peserta event & CRM Blast WA'
+                                    desc: 'Data seluruh peserta event & CRM Blast WA',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'photo_framer',
+                                    tourKey: 'admin-menu-photo_framer',
+                                    access: hasAccess('photo_framer'),
+                                    to: '/dashboard/admin/photo-framer',
+                                    icon: 'filter_frames',
+                                    color: 'pink',
+                                    title: 'Bingkai Otomatis',
+                                    desc: 'Pasang bingkai ke banyak foto sekaligus (Batch)',
+                                    isAdminItem: true,
                                 },
                                 {
                                     id: 'meetings_list',
+                                    tourKey: 'admin-menu-meetings_list',
                                     access: hasAccess('internal_meetings'),
                                     to: '/dashboard/meetings',
                                     icon: 'groups',
                                     color: 'blue',
-                                    title: 'Manajemen Agenda Internal',
-                                    desc: 'Kelola agenda rapat internal dan absensi (Admin)'
-                                }
-                            ]
+                                    title: 'Agenda Internal',
+                                    desc: 'Kelola agenda rapat internal dan absensi (Admin)',
+                                    isAdminItem: true,
+                                },
+                            ],
                         },
                         {
-                            title: 'Admin User',
+                            key: 'commerce',
+                            title: 'Toko, Produk & Layanan',
                             items: [
                                 {
-                                    id: 'users',
-                                    access: hasAccess('users'),
-                                    to: '/dashboard/admin/users',
-                                    icon: 'people',
-                                    color: 'indigo',
-                                    title: 'Manajemen User',
-                                    desc: 'Kelola data user dan lihat profile lengkap (Admin)'
+                                    id: 'sinergy_products',
+                                    tourKey: 'menu-sinergy_products',
+                                    access: hasAccess('sinergy_products') && (isAdmin || sinergyProductCount > 0),
+                                    to: '/dashboard/sinergy/seller',
+                                    icon: 'inventory',
+                                    color: 'green',
+                                    title: 'Produk Toko',
+                                    desc: 'Kelola dan tambah produk fisik Anda',
+                                    badge: sinergyPendingCount,
                                 },
                                 {
-                                    id: 'roles',
-                                    access: hasAccess('roles'),
-                                    to: '/dashboard/admin/roles',
-                                    icon: 'admin_panel_settings',
-                                    color: 'violet',
-                                    title: 'Manajemen Role & Label',
-                                    desc: 'Kelola role, akses menu, dan label pengguna (Admin)'
+                                    id: 'admin_sinergy',
+                                    tourKey: 'admin-menu-admin_sinergy',
+                                    access: hasAccess('admin_sinergy'),
+                                    to: '/dashboard/admin/sinergy',
+                                    icon: 'storefront',
+                                    color: 'emerald',
+                                    title: 'Manajemen Produk',
+                                    desc: 'Persetujuan dan manajemen seluruh produk fisik (Admin)',
+                                    badge: managementStats.admin_sinergy,
+                                    isAdminItem: true,
                                 },
                                 {
-                                    id: 'kaderisasi',
-                                    access: isAdmin,
-                                    to: '/dashboard/admin/kaderisasi',
-                                    icon: 'school',
-                                    color: 'teal',
-                                    title: 'Manajemen Kaderisasi',
-                                    desc: 'Kelola data kaderisasi dan perkembangan anggota (Admin)'
-                                }
-                            ]
-                        },
-                        {
-                            title: 'Admin Charity',
-                            items: [
-                                {
-                                    id: 'admin_campaigns',
-                                    access: hasAccess('charity'),
-                                    to: '/dashboard/admin/campaigns',
-                                    icon: 'campaign',
-                                    color: 'red',
-                                    title: 'Manajemen Charity',
-                                    desc: 'Kelola semua program charity yang aktif (Admin)'
+                                    id: 'shop_settings',
+                                    tourKey: 'menu-shop_settings',
+                                    access: hasAccess('shop_settings'),
+                                    to: '/dashboard/shop-settings',
+                                    icon: 'storefront',
+                                    color: 'orange',
+                                    title: 'Pengaturan Toko',
+                                    desc: 'Dandani tampilan dan tautan toko Anda',
                                 },
                                 {
-                                    id: 'campaign_approval',
-                                    access: hasAccess('campaign_approval'),
-                                    to: '/dashboard/admin/campaign-approval',
-                                    icon: 'assignment_turned_in',
-                                    color: 'amber',
-                                    title: 'Persetujuan Charity',
-                                    desc: 'Verifikasi pengajuan program charity dari user (Admin)',
-                                    badge: managementStats.campaign_approval
+                                    id: 'view_shop',
+                                    tourKey: 'menu-view_shop',
+                                    access: hasAccess('view_shop'),
+                                    to: `/store/${userProfile?.shop_name || username}`,
+                                    external: true,
+                                    icon: 'visibility',
+                                    color: 'purple',
+                                    title: 'Lihat Toko',
+                                    desc: 'Pratinjau toko Anda',
+                                },
+                                {
+                                    id: 'landing_pages',
+                                    tourKey: 'menu-landing_pages',
+                                    access: canAccessLandingPage,
+                                    to: '/dashboard/landing-pages',
+                                    icon: 'web',
+                                    color: 'emerald',
+                                    title: 'Landing Page',
+                                    desc: 'Buat & kustomisasi landing page toko / produk Anda',
+                                },
+                                {
+                                    id: 'landing_page_settings',
+                                    tourKey: 'admin-menu-landing_page_settings',
+                                    access: isAdmin || hasAccess('admin_landing_pages'),
+                                    to: '/dashboard/admin/landing-page-settings',
+                                    icon: 'tune',
+                                    color: 'emerald',
+                                    title: 'Slot Landing Page',
+                                    desc: 'Atur harga slot tambahan & pantau landing page seller (Admin)',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'digital_products',
+                                    tourKey: 'menu-digital_products',
+                                    access: hasAccess('digital_products'),
+                                    to: '/dashboard/digital-products',
+                                    icon: 'inventory_2',
+                                    color: 'green',
+                                    title: 'Produk Digital',
+                                    desc: 'Kelola dan jual produk digital Anda',
+                                },
+                                {
+                                    id: 'all_products',
+                                    tourKey: 'admin-menu-all_products',
+                                    access: hasAccess('all_products'),
+                                    to: '/dashboard/admin/all-products',
+                                    icon: 'inventory',
+                                    color: 'emerald',
+                                    title: 'Semua Digital',
+                                    desc: 'Pantau dan kelola produk semua user (Admin)',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'my_ecourses',
+                                    tourKey: 'menu-my_ecourses',
+                                    access: hasAccess('my_ecourses'),
+                                    to: '/dashboard/ecourses',
+                                    icon: 'video_library',
+                                    color: 'blue',
+                                    title: 'E-Course Saya',
+                                    desc: 'Buat dan kelola video pembelajaran',
+                                },
+                                {
+                                    id: 'all_courses',
+                                    tourKey: 'admin-menu-all_courses',
+                                    access: hasAccess('all_courses'),
+                                    to: '/dashboard/admin/all-courses',
+                                    icon: 'video_library',
+                                    color: 'blue',
+                                    title: 'Semua E-Course',
+                                    desc: 'Pantau dan kelola course semua user (Admin)',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'services',
+                                    tourKey: 'menu-services',
+                                    access: true,
+                                    to: '/dashboard/services',
+                                    icon: 'handyman',
+                                    color: 'emerald',
+                                    title: 'Produk Jasa',
+                                    desc: 'Kelola dan tawarkan layanan keahlian Anda',
                                 },
                                 {
                                     id: 'service_approval',
+                                    tourKey: 'admin-menu-service_approval',
                                     access: isAdmin || hasAccess('service_approval') || hasAccess('admin_panel') || hasAccess('all_products'),
                                     to: '/dashboard/admin/service-approval',
                                     icon: 'verified',
                                     color: 'emerald',
                                     title: 'Persetujuan Jasa',
-                                    desc: 'Verifikasi dan moderasi produk jasa dari user (Admin)'
+                                    desc: 'Verifikasi dan moderasi produk jasa dari user (Admin)',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'digital_invitations',
+                                    tourKey: 'admin-menu-digital_invitations',
+                                    access: isAdmin || hasAccess('digital_invitations'),
+                                    to: '/dashboard/admin/invitations',
+                                    icon: 'mark_email_read',
+                                    color: 'amber',
+                                    title: 'Undangan Digital',
+                                    desc: 'Template Generator Drag & Drop dan undangan klien (Admin)',
+                                    isAdminItem: true,
+                                },
+                            ],
+                        },
+                        {
+                            key: 'finance',
+                            title: 'Keuangan, Charity & ZIS',
+                            items: [
+                                {
+                                    id: 'zis_routine',
+                                    tourKey: 'menu-zis',
+                                    access: hasAccess('zis_routine'),
+                                    to: '/dashboard/zis',
+                                    icon: 'payments',
+                                    color: 'emerald',
+                                    title: 'ZIS Rutin',
+                                    desc: 'Setoran zakat, infaq, dan sedekah bulanan',
+                                },
+                                {
+                                    id: 'zis_verify',
+                                    tourKey: 'admin-menu-zis_verify',
+                                    access: hasAccess('zis_management'),
+                                    to: '/dashboard/admin/zis-verify',
+                                    icon: 'fact_check',
+                                    color: 'green',
+                                    title: 'Verifikasi ZIS',
+                                    desc: 'Validasi laporan setoran anggota (Admin)',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'zis_config',
+                                    tourKey: 'admin-menu-zis_config',
+                                    access: hasAccess('zis_management'),
+                                    to: '/dashboard/admin/zis-config',
+                                    icon: 'settings_applications',
+                                    color: 'slate',
+                                    title: 'Pengaturan ZIS',
+                                    desc: 'Atur kategori pos dan rekening ZIS (Admin)',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'submit_campaign',
+                                    tourKey: 'menu-submit_campaign',
+                                    access: hasAccess('submit_campaign'),
+                                    to: '/dashboard/my-campaigns',
+                                    icon: 'campaign',
+                                    color: 'red',
+                                    title: 'Ajukan Charity',
+                                    desc: 'Buat dan pantau pengajuan program charity Anda',
+                                },
+                                {
+                                    id: 'admin_campaigns',
+                                    tourKey: 'admin-menu-admin_campaigns',
+                                    access: hasAccess('charity'),
+                                    to: '/dashboard/admin/campaigns',
+                                    icon: 'campaign',
+                                    color: 'red',
+                                    title: 'Manajemen Charity',
+                                    desc: 'Kelola semua program charity yang aktif (Admin)',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'campaign_approval',
+                                    tourKey: 'admin-menu-campaign_approval',
+                                    access: hasAccess('campaign_approval'),
+                                    to: '/dashboard/admin/campaign-approval',
+                                    icon: 'assignment_turned_in',
+                                    color: 'amber',
+                                    title: 'Setujui Charity',
+                                    desc: 'Verifikasi pengajuan program charity dari user (Admin)',
+                                    badge: managementStats.campaign_approval,
+                                    isAdminItem: true,
                                 },
                                 {
                                     id: 'donations_charity',
+                                    tourKey: 'admin-menu-donations_charity',
                                     access: hasAccess('charity'),
                                     to: '/dashboard/admin/donations',
                                     icon: 'payments',
                                     color: 'emerald',
                                     title: 'Donatur Charity',
                                     desc: 'Kelola dan verifikasi donasi masuk (Admin)',
-                                    badge: managementStats.pending_donations
+                                    badge: managementStats.pending_donations,
+                                    isAdminItem: true,
                                 },
                                 {
                                     id: 'charity_realization',
+                                    tourKey: 'admin-menu-charity_realization',
                                     access: hasAccess('charity'),
                                     to: '/dashboard/admin/charity',
                                     icon: 'volunteer_activism',
                                     color: 'red',
                                     title: 'Realisasi Charity',
-                                    desc: 'Kelola realisasi program charity (Admin)'
-                                }
-                            ]
+                                    desc: 'Kelola realisasi program charity (Admin)',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'payment_settings',
+                                    tourKey: 'admin-menu-payment_settings',
+                                    access: isAdmin || hasAccess('payment_settings'),
+                                    to: '/dashboard/admin/payment-settings',
+                                    icon: 'qr_code_2',
+                                    color: 'emerald',
+                                    title: 'Metode Bayar',
+                                    desc: 'Atur metode pembayaran (Transfer / DynaQRIS)',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'incoming_funds',
+                                    tourKey: 'admin-menu-incoming_funds',
+                                    access: isAdmin || hasAccess('transactions') || hasAccess('incoming_funds'),
+                                    to: '/dashboard/admin/incoming-funds',
+                                    icon: 'account_balance',
+                                    color: 'emerald',
+                                    title: 'Uang Masuk',
+                                    desc: 'Tracking & Rekapitulasi seluruh uang masuk (Admin)',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'withdrawals',
+                                    tourKey: 'admin-menu-withdrawals',
+                                    access: hasAccess('withdrawals'),
+                                    to: '/dashboard/admin/withdrawals',
+                                    icon: 'payments',
+                                    color: 'orange',
+                                    title: 'Penarikan Dana',
+                                    desc: 'Proses pengajuan dana dari user (Admin)',
+                                    badge: managementStats.withdrawals,
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'transactions',
+                                    tourKey: 'admin-menu-transactions',
+                                    access: hasAccess('transactions'),
+                                    to: '/dashboard/admin/transactions',
+                                    icon: 'receipt_long',
+                                    color: 'green',
+                                    title: 'Riwayat Transaksi',
+                                    desc: 'Pantau semua transaksi (Digital & Course)',
+                                    isAdminItem: true,
+                                },
+                            ],
                         },
                         {
-                            title: 'Lainnya',
+                            key: 'content',
+                            title: 'Konten, Publikasi & Komunikasi',
                             items: [
                                 {
-                                    id: 'forum',
-                                    access: hasAccess('forum'),
-                                    to: '/dashboard/admin/forum',
-                                    icon: 'forum',
-                                    color: 'cyan',
-                                    title: 'Moderasi Forum',
-                                    desc: 'Persetujuan dan moderasi postingan diskusi & balasan (Admin)',
-                                    badge: managementStats.forum
+                                    id: 'write_article',
+                                    tourKey: 'menu-write_article',
+                                    access: hasAccess('write_article'),
+                                    to: '/dashboard/articles',
+                                    icon: 'edit_note',
+                                    color: 'orange',
+                                    title: 'Tulis Artikel',
+                                    desc: 'Buat dan kelola artikel dengan editor rich text',
                                 },
                                 {
-                                    id: 'live_meet',
-                                    access: isAdmin,
-                                    to: '/live-meet-test',
-                                    icon: 'videocam',
-                                    color: 'emerald',
-                                    title: 'Live Meet Prototype',
-                                    desc: 'Uji coba fitur video conference Jitsi (Admin)'
+                                    id: 'articles',
+                                    tourKey: 'admin-menu-articles',
+                                    access: hasAccess('articles'),
+                                    to: '/dashboard/admin/articles',
+                                    icon: 'article',
+                                    color: 'orange',
+                                    title: 'Manajemen Artikel',
+                                    desc: 'Kelola semua artikel yang terbit (Admin)',
+                                    isAdminItem: true,
                                 },
                                 {
-                                    id: 'live_streaming',
-                                    access: isAdmin,
-                                    to: '/dashboard/admin/live-streaming',
-                                    icon: 'sensors',
+                                    id: 'my_testimonials',
+                                    tourKey: 'menu-my_testimonials',
+                                    access: hasAccess('my_testimonials'),
+                                    onClick: () => setShowTestimonialModal(true),
+                                    icon: 'rate_review',
+                                    color: 'orange',
+                                    title: 'Testimoni Saya',
+                                    desc: myTestimonial
+                                        ? (myTestimonial.is_approved ? 'Testimoni Anda sudah tayang' : 'Menunggu moderasi admin')
+                                        : 'Berikan ulasan Anda tentang Barakah App',
+                                },
+                                {
+                                    id: 'testimonials',
+                                    tourKey: 'admin-menu-testimonials',
+                                    access: hasAccess('testimonials'),
+                                    to: '/dashboard/admin/testimonials',
+                                    icon: 'rate_review',
+                                    color: 'orange',
+                                    title: 'Moderasi Testimoni',
+                                    desc: 'Moderasi dan tambah testimoni (Admin)',
+                                    badge: managementStats.testimonials,
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'activities',
+                                    tourKey: 'admin-menu-activities',
+                                    access: hasAccess('activities'),
+                                    to: '/dashboard/admin/activities',
+                                    icon: 'event_note',
+                                    color: 'green',
+                                    title: 'Kegiatan Kami',
+                                    desc: 'Kelola berita dan kegiatan komunitas (Admin)',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'activity_calendar',
+                                    tourKey: 'admin-menu-activity_calendar',
+                                    access: hasAccess('activities'),
+                                    to: '/dashboard/admin/calendar',
+                                    icon: 'calendar_month',
                                     color: 'indigo',
-                                    title: 'Manajemen Live Streaming',
-                                    desc: 'Kelola siaran langsung OBS, status live, dan rekaman video VPS (Admin)'
+                                    title: 'Kalender Kegiatan',
+                                    desc: 'Pantau jadwal event & charity (Admin)',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'announcements',
+                                    tourKey: 'admin-menu-announcements',
+                                    access: hasAccess('announcements'),
+                                    to: '/dashboard/admin/announcements',
+                                    icon: 'campaign',
+                                    color: 'blue',
+                                    title: 'Pengumuman',
+                                    desc: 'Kelola pop-up pengumuman & iklan aplikasi (Admin)',
+                                    isAdminItem: true,
                                 },
                                 {
                                     id: 'hero_banners_alt',
+                                    tourKey: 'admin-menu-hero_banners_alt',
                                     access: hasAccess('announcements'),
                                     to: '/dashboard/admin/hero-banners',
                                     icon: 'view_carousel',
                                     color: 'indigo',
                                     title: 'Hero Banner',
-                                    desc: 'Kelola gambar & video slide beranda'
+                                    desc: 'Kelola gambar & video slide beranda (Admin)',
+                                    isAdminItem: true,
                                 },
                                 {
-                                    id: 'about_us',
-                                    access: hasAccess('about_us'),
-                                    to: '/dashboard/admin/about-us',
-                                    icon: 'info',
-                                    color: 'pink',
-                                    title: 'Manajemen Tentang Kami',
-                                    desc: 'Kelola konten profil dan visi misi komunitas (Admin)'
+                                    id: 'whats_new',
+                                    tourKey: 'admin-menu-whats_new',
+                                    access: isAdmin || hasAccess('announcements') || hasAccess('whats_new'),
+                                    to: '/dashboard/admin/whats-new',
+                                    icon: 'auto_awesome',
+                                    color: 'indigo',
+                                    title: "What's New",
+                                    desc: 'Kelola rilis fitur baru & changelog (Admin)',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'broadcast_wa',
+                                    tourKey: 'admin-menu-broadcast_wa',
+                                    access: isAdmin || hasAccess('broadcast_wa') || hasAccess('announcements'),
+                                    to: '/dashboard/admin/broadcast-wa',
+                                    icon: 'send_to_mobile',
+                                    color: 'emerald',
+                                    title: 'Broadcast WA',
+                                    desc: 'Kirim pesan massal multi-nomor anti-ban (Admin)',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'broadcast_email',
+                                    tourKey: 'admin-menu-broadcast_email',
+                                    access: isAdmin || hasAccess('broadcast_email') || hasAccess('announcements'),
+                                    to: '/dashboard/admin/broadcast-email',
+                                    icon: 'mark_email_unread',
+                                    color: 'blue',
+                                    title: 'Broadcast Email',
+                                    desc: 'Blasting email massal & newsletter (Admin)',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'whatsapp_settings',
+                                    tourKey: 'admin-menu-whatsapp_settings',
+                                    access: isAdmin,
+                                    to: '/dashboard/admin/whatsapp-settings',
+                                    icon: 'phonelink_setup',
+                                    color: 'teal',
+                                    title: 'Gateway WA',
+                                    desc: 'Pilih nomor WA pengirim utama sistem (Admin)',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'forum',
+                                    tourKey: 'admin-menu-forum',
+                                    access: hasAccess('forum'),
+                                    to: '/dashboard/admin/forum',
+                                    icon: 'forum',
+                                    color: 'cyan',
+                                    title: 'Moderasi Forum',
+                                    desc: 'Persetujuan postingan diskusi & balasan (Admin)',
+                                    badge: managementStats.forum,
+                                    isAdminItem: true,
+                                },
+                            ],
+                        },
+                        {
+                            key: 'system',
+                            title: 'Partner, Anggota & Sistem',
+                            items: [
+                                {
+                                    id: 'business_data',
+                                    tourKey: 'menu-business_data',
+                                    access: hasAccess('business_data'),
+                                    to: '/dashboard/business-data',
+                                    icon: 'handshake',
+                                    color: 'emerald',
+                                    title: 'Partner Bisnis',
+                                    desc: 'Daftarkan usaha Anda sebagai partner resmi BAE',
+                                },
+                                {
+                                    id: 'admin_business_partners',
+                                    tourKey: 'admin-menu-admin_business_partners',
+                                    access: hasAccess('partners'),
+                                    to: '/dashboard/admin/business-partners',
+                                    icon: 'handshake',
+                                    color: 'green',
+                                    title: 'Kurasi Partner',
+                                    desc: 'Kurasi dan kelola data usaha anggota BAE (Admin)',
+                                    isAdminItem: true,
                                 },
                                 {
                                     id: 'partners',
+                                    tourKey: 'admin-menu-partners',
                                     access: hasAccess('partners'),
                                     to: '/dashboard/admin/partners',
                                     icon: 'handshake',
                                     color: 'blue',
-                                    title: 'Manajemen Partner',
-                                    desc: 'Kelola logo partner di landing page (Admin)'
+                                    title: 'Logo Partner',
+                                    desc: 'Kelola logo partner di landing page (Admin)',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'users',
+                                    tourKey: 'admin-menu-users',
+                                    access: hasAccess('users'),
+                                    to: '/dashboard/admin/users',
+                                    icon: 'people',
+                                    color: 'indigo',
+                                    title: 'Manajemen User',
+                                    desc: 'Kelola data user dan profil lengkap (Admin)',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'roles',
+                                    tourKey: 'admin-menu-roles',
+                                    access: hasAccess('roles'),
+                                    to: '/dashboard/admin/roles',
+                                    icon: 'admin_panel_settings',
+                                    color: 'violet',
+                                    title: 'Role & Label',
+                                    desc: 'Kelola role, akses menu, dan label pengguna (Admin)',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'kaderisasi',
+                                    tourKey: 'admin-menu-kaderisasi',
+                                    access: isAdmin,
+                                    to: '/dashboard/admin/kaderisasi',
+                                    icon: 'school',
+                                    color: 'teal',
+                                    title: 'Kaderisasi',
+                                    desc: 'Kelola data kaderisasi anggota (Admin)',
+                                    isAdminItem: true,
                                 },
                                 {
                                     id: 'consultants',
+                                    tourKey: 'admin-menu-consultants',
                                     access: hasAccess('consultants'),
                                     to: '/dashboard/admin/consultants',
                                     icon: 'psychology',
                                     color: 'purple',
-                                    title: 'Pengaturan Konsultasi',
-                                    desc: 'Atur kategori dan pakar konsultasi (Admin)'
+                                    title: 'Konsultasi',
+                                    desc: 'Atur kategori dan pakar konsultasi (Admin)',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'live_streaming',
+                                    tourKey: 'admin-menu-live_streaming',
+                                    access: isAdmin,
+                                    to: '/dashboard/admin/live-streaming',
+                                    icon: 'sensors',
+                                    color: 'indigo',
+                                    title: 'Live Streaming',
+                                    desc: 'Kelola siaran langsung OBS & rekaman VPS (Admin)',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'live_meet',
+                                    tourKey: 'admin-menu-live_meet',
+                                    access: isAdmin,
+                                    to: '/live-meet-test',
+                                    icon: 'videocam',
+                                    color: 'emerald',
+                                    title: 'Live Meet',
+                                    desc: 'Uji coba fitur video conference Jitsi (Admin)',
+                                    isAdminItem: true,
+                                },
+                                {
+                                    id: 'about_us',
+                                    tourKey: 'admin-menu-about_us',
+                                    access: hasAccess('about_us'),
+                                    to: '/dashboard/admin/about-us',
+                                    icon: 'info',
+                                    color: 'pink',
+                                    title: 'Tentang Kami',
+                                    desc: 'Kelola konten profil dan visi misi komunitas (Admin)',
+                                    isAdminItem: true,
                                 },
                                 {
                                     id: 'user_agreement_config',
+                                    tourKey: 'admin-menu-user_agreement_config',
                                     access: isAdmin,
                                     to: '/dashboard/admin/user-agreement',
                                     icon: 'gavel',
                                     color: 'slate',
                                     title: 'Syarat & Ketentuan',
-                                    desc: 'Atur naskah Lembar Kesepakatan & Ketentuan Data (Admin)'
+                                    desc: 'Atur naskah Lembar Kesepakatan & Ketentuan Data (Admin)',
+                                    isAdminItem: true,
                                 },
                                 {
                                     id: 'maintenance_mode',
+                                    tourKey: 'admin-menu-maintenance_mode',
                                     access: isAdmin || hasAccess('maintenance'),
                                     to: '/dashboard/admin/maintenance',
                                     icon: 'engineering',
                                     color: 'amber',
-                                    title: 'Mode Maintenance (Perawatan)',
-                                    desc: 'Aktifkan / nonaktifkan mode pemeliharaan web untuk publik & user'
-                                }
-                            ]
-                        }
+                                    title: 'Maintenance',
+                                    desc: 'Aktifkan / nonaktifkan mode pemeliharaan web (Admin)',
+                                    isAdminItem: true,
+                                },
+                            ],
+                        },
                     ];
 
-
-                    const canSeeAnyAdminMenu = adminSections.some(section => section.items.some(item => item.access));
-                    if (!canSeeAnyAdminMenu) return null;
-
                     return (
-                        <div data-tour="dashboard-admin-section" className="space-y-10">
-                            {adminSections.map((section, idx) => {
-                                const visibleItems = section.items.filter(item => item.access);
+                        <div data-tour="dashboard-user-menus" className="space-y-6 mb-10">
+                            {dashboardGroups.map((group) => {
+                                const visibleItems = group.items.filter((item) => item.access);
                                 if (visibleItems.length === 0) return null;
 
                                 return (
-                                    <div key={idx} data-tour={`admin-section-${idx}`} className="admin-category-section">
-                                        <div className="relative py-4 mb-4">
-                                            <div className="absolute inset-0 flex items-center" aria-hidden="true">
-                                                <div className="w-full border-t border-gray-200"></div>
-                                            </div>
-                                            <div className="relative flex justify-start">
-                                                <span className="pr-4 bg-gray-50 text-[11px] font-black text-green-700 uppercase tracking-[0.15em] flex items-center gap-2">
-                                                    <div className="w-1.5 h-1.5 rounded-full bg-green-500"></div>
-                                                    {section.title}
-                                                </span>
-                                            </div>
+                                    <div key={group.key} data-tour={`dashboard-group-${group.key}`}>
+                                        <div className="flex items-center gap-2 mb-3 px-1">
+                                            <div className="w-1.5 h-4 rounded-full bg-emerald-600"></div>
+                                            <h2 className="font-bold text-gray-800 text-sm sm:text-base">{group.title}</h2>
                                         </div>
 
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                                            {visibleItems.map((item) => (
-                                                <Link
-                                                    key={item.id}
-                                                    data-tour={`admin-menu-${item.id}`}
-                                                    to={item.to}
-                                                    className={`flex items-center gap-4 bg-white rounded-2xl p-4 shadow-sm border border-${item.color}-50 hover:shadow-md transition relative`}
-                                                >
-                                                    {item.badge > 0 && (
-                                                        <div className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center border-2 border-white shadow-sm z-10 animate-bounce">
-                                                            {item.badge}
+                                        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 sm:gap-4">
+                                            {visibleItems.map((item) => {
+                                                const st = COLOR_STYLES[item.color] || COLOR_STYLES.emerald;
+                                                const cardClasses = `flex flex-col items-center justify-center text-center gap-2 p-3 sm:flex-row sm:items-center sm:justify-start sm:text-left sm:gap-4 sm:p-4 bg-white rounded-2xl shadow-sm border ${st.border} hover:shadow-md transition relative active:scale-[0.98]`;
+
+                                                const innerContent = (
+                                                    <>
+                                                        {item.badge > 0 && (
+                                                            <div className="absolute top-1.5 right-1.5 sm:-top-1 sm:-right-1 bg-red-500 text-white text-[9px] sm:text-[10px] font-bold min-w-[18px] h-[18px] sm:w-5 sm:h-5 px-1 rounded-full flex items-center justify-center border-2 border-white shadow-sm z-10 animate-bounce">
+                                                                {item.badge}
+                                                            </div>
+                                                        )}
+                                                        <div className={`w-11 h-11 sm:w-12 sm:h-12 ${st.bg} rounded-xl flex items-center justify-center shrink-0`}>
+                                                            <span className={`material-icons ${st.text} text-xl sm:text-2xl`}>{item.icon}</span>
                                                         </div>
-                                                    )}
-                                                    <div className={`w-12 h-12 bg-${item.color}-100 rounded-xl flex items-center justify-center`}>
-                                                        <span className={`material-icons text-${item.color}-700`}>{item.icon}</span>
-                                                    </div>
-                                                    <div className="flex-1">
-                                                        <h3 className="font-bold text-gray-800 text-sm">{item.title}</h3>
-                                                        <p className="text-[11px] text-gray-500">{item.desc}</p>
-                                                    </div>
-                                                    <span className="material-icons text-gray-400">chevron_right</span>
-                                                </Link>
-                                            ))}
+                                                        <div className="flex-1 min-w-0 w-full">
+                                                            <div className="flex items-center justify-center sm:justify-start gap-1.5">
+                                                                <h3 className="font-bold text-gray-800 text-[11px] leading-tight line-clamp-2 sm:text-sm sm:line-clamp-1">
+                                                                    {item.title}
+                                                                </h3>
+                                                                {item.isAdminItem && (
+                                                                    <span className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[9px] font-black uppercase tracking-wider shrink-0">
+                                                                        Admin
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                            <p className="hidden sm:block text-[11px] text-gray-500 mt-0.5 line-clamp-2">
+                                                                {item.desc}
+                                                            </p>
+                                                        </div>
+                                                        <span className="hidden sm:inline material-icons text-gray-400 shrink-0">
+                                                            {item.external ? 'open_in_new' : 'chevron_right'}
+                                                        </span>
+                                                    </>
+                                                );
+
+                                                if (item.onClick) {
+                                                    return (
+                                                        <button
+                                                            key={item.id}
+                                                            type="button"
+                                                            data-tour={item.tourKey}
+                                                            onClick={item.onClick}
+                                                            className={cardClasses}
+                                                        >
+                                                            {innerContent}
+                                                        </button>
+                                                    );
+                                                }
+
+                                                return (
+                                                    <Link
+                                                        key={item.id}
+                                                        data-tour={item.tourKey}
+                                                        to={item.to}
+                                                        target={item.external ? '_blank' : undefined}
+                                                        rel={item.external ? 'noopener noreferrer' : undefined}
+                                                        className={cardClasses}
+                                                    >
+                                                        {innerContent}
+                                                    </Link>
+                                                );
+                                            })}
                                         </div>
                                     </div>
                                 );
                             })}
                         </div>
                     );
-
                 })()}
             </div>
 
