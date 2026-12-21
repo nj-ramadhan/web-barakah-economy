@@ -82,6 +82,21 @@ export const toggleInvitationRsvpVisibility = (invitationId, rsvpId, isVisible) 
     api.patch(`/invitations/items/${invitationId}/rsvps/${rsvpId}/`, { is_visible: isVisible });
 export const deleteInvitationRsvp = (invitationId, rsvpId) =>
     api.delete(`/invitations/items/${invitationId}/rsvps/${rsvpId}/delete/`);
+export const exportInvitationRsvp = (invitationId, exportFormat = 'xlsx', attendance = 'all') => {
+    const sp = new URLSearchParams();
+    sp.set('export_format', exportFormat);
+    if (attendance && attendance !== 'all') sp.set('attendance', attendance);
+    return api.get(`/invitations/items/${invitationId}/export-rsvp/?${sp.toString()}`, {
+        responseType: 'blob',
+    });
+};
+export const getPublicRsvpExportUrl = (uniqueCode, slug, exportFormat = 'xlsx', attendance = 'all') => {
+    const base = (process.env.REACT_APP_API_BASE_URL || '').replace(/\/$/, '');
+    const sp = new URLSearchParams();
+    sp.set('export_format', exportFormat);
+    if (attendance && attendance !== 'all') sp.set('attendance', attendance);
+    return `${base}/api/invitations/public/${encodeURIComponent(uniqueCode)}/${encodeURIComponent(slug)}/rsvp/export/?${sp.toString()}`;
+};
 
 // --- ADMIN: LANDING PAGE SETTINGS & REFERRAL PICS ---
 export const getInvitationLandingSettings = () => api.get('/invitations/landing-settings/');

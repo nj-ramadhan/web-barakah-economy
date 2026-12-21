@@ -333,6 +333,8 @@ class InvitationRsvp(models.Model):
         DigitalInvitation, on_delete=models.CASCADE, related_name='rsvps'
     )
     guest_name = models.CharField(max_length=120)
+    guest_relation = models.CharField(max_length=120, blank=True, default='', help_text='Misal: Keluarga, Teman Kuliah, Rekan Kerja')
+    guest_phone = models.CharField(max_length=30, blank=True, default='')
     attendance = models.CharField(max_length=20, choices=ATTENDANCE_CHOICES, default='hadir')
     guest_count = models.PositiveSmallIntegerField(default=1)
     message = models.TextField(blank=True, default='')

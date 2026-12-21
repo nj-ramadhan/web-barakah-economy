@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import api from '../../services/api';
 import { useNavigate } from 'react-router-dom';
 import Header from '../../components/layout/Header';
 import NavigationButton from '../../components/layout/Navigation';
@@ -37,10 +38,10 @@ const DashboardActivitiesPage = () => {
 
     const handleFileChange = (e) => {
         const file = e.target.files[0];
+        e.target.value = '';
         if (file) {
             if (file.size > 5 * 1024 * 1024) {
                 alert("Ukuran gambar terlalu besar. Maksimal 5MB.");
-                e.target.value = null;
                 return;
             }
             const reader = new FileReader();
@@ -51,8 +52,6 @@ const DashboardActivitiesPage = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        const user = JSON.parse(localStorage.getItem('user'));
-        const token = user?.access;
         const data = new FormData();
         data.append('title', formData.title);
         data.append('content', formData.content);
@@ -63,18 +62,12 @@ const DashboardActivitiesPage = () => {
 
         try {
             if (isEditing) {
-                await axios.patch(`${process.env.REACT_APP_API_BASE_URL}/api/site-content/activities/${currentId}/`, data, {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                        'Content-Type': 'multipart/form-data'
-                    }
+                await api.patch(`/site-content/activities/${currentId}/`, data, {
+                    headers: { 'Content-Type': 'multipart/form-data' }
                 });
             } else {
-                await axios.post(`${process.env.REACT_APP_API_BASE_URL}/api/site-content/activities/`, data, {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                        'Content-Type': 'multipart/form-data'
-                    }
+                await api.post(`/site-content/activities/`, data, {
+                    headers: { 'Content-Type': 'multipart/form-data' }
                 });
             }
             setShowModal(false);
@@ -82,7 +75,8 @@ const DashboardActivitiesPage = () => {
             fetchActivities();
             alert(isEditing ? "Kegiatan berhasil diupdate" : "Kegiatan berhasil ditambah");
         } catch (err) {
-            alert("Gagal menyimpan kegiatan");
+            const detail = err.response?.data ? JSON.stringify(err.response.data) : err.message;
+            alert(`Gagal menyimpan kegiatan: ${detail}`);
             console.error(err);
         }
     };
@@ -112,12 +106,8 @@ const DashboardActivitiesPage = () => {
 
     const handleDelete = async (id) => {
         if (!window.confirm("Hapus kegiatan ini?")) return;
-        const user = JSON.parse(localStorage.getItem('user'));
-        const token = user?.access;
         try {
-            await axios.delete(`${process.env.REACT_APP_API_BASE_URL}/api/site-content/activities/${id}/`, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
+            await api.delete(`/site-content/activities/${id}/`);
             fetchActivities();
         } catch (err) {
             alert("Gagal menghapus kegiatan");
@@ -157,7 +147,12 @@ const DashboardActivitiesPage = () => {
                                 <div key={activity.id} className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between hover:shadow-md transition group">
                                     <div className="flex items-center gap-4">
                                         <div className="h-16 w-16 rounded-xl overflow-hidden bg-gray-100 flex-shrink-0">
-                                            <img src={getMediaUrl(activity.header_image)} alt={activity.title} className="h-full w-full object-cover" />
+                                            <img
+                                                src={getMediaUrl(activity.header_image) || '/placeholder-image.jpg'}
+                                                alt={activity.title}
+                                                className="h-full w-full object-cover"
+                                                onError={(e) => { e.target.onerror = null; e.target.src = '/placeholder-image.jpg'; }}
+                                            />
                                         </div>
                                         <div>
                                             <p className="font-bold text-sm text-gray-800 group-hover:text-green-700 transition">{activity.title}</p>
@@ -217,20 +212,35 @@ const DashboardActivitiesPage = () => {
                                             onChange={(e) => setFormData({ ...formData, date: e.target.value })}
                                         />
                                     </div>
-                                    <div className="space-y-1">
-                                        <label className="text-xs font-bold text-gray-500 ml-1">Gambar Header</label>
+                                    <div className="space-y-2 md:col-span-2">
+                                        <label className="text-xs font-bold text-gray-500 ml-1">Gambar Header (16:9)</label>
+                                        <div className="w-full aspect-video bg-gray-100 rounded-2xl overflow-hidden border border-gray-200">
+                                            {formData.header_image ? (
+                                                <img
+                                                    src={formData.header_image instanceof File ? URL.createObjectURL(formData.header_image) : getMediaUrl(formData.header_image)}
+                                                    alt="Preview Header Kegiatan"
+                                                    className="w-full h-full object-cover"
+                                                    onError={(e) => { e.target.onerror = null; e.target.src = '/placeholder-image.jpg'; }}
+                                                />
+                                            ) : (
+                                                <div className="flex flex-col items-center justify-center h-full text-gray-400 gap-1">
+                                                    <span className="material-icons text-3xl">image</span>
+                                                    <span className="text-[10px] font-bold">BELUM ADA GAMBAR</span>
+                                                </div>
+                                            )}
+                                        </div>
                                         <div className="relative">
                                             <input
                                                 type="file"
                                                 accept="image/*"
-                                                required={!isEditing}
+                                                required={!isEditing && !formData.header_image}
                                                 className="hidden"
                                                 id="header_image"
                                                 onChange={handleFileChange}
                                             />
                                             <label htmlFor="header_image" className="w-full p-4 bg-gray-50 border border-gray-100 rounded-2xl text-sm flex items-center gap-3 cursor-pointer hover:bg-gray-100 transition truncate">
                                                 <span className="material-icons text-green-700">image</span>
-                                                {formData.header_image ? (formData.header_image.name || 'Ganti Gambar') : 'Pilih Gambar...'}
+                                                {formData.header_image ? (formData.header_image instanceof File ? formData.header_image.name : 'Ganti Gambar') : 'Pilih Gambar...'}
                                             </label>
                                         </div>
                                     </div>
@@ -275,7 +285,7 @@ const DashboardActivitiesPage = () => {
                 image={cropper.image}
                 onClose={() => setCropper({ show: false, image: null })}
                 onCropComplete={(croppedBlob) => {
-                    const file = new File([croppedBlob], 'activity_header.jpg', { type: 'image/jpeg' });
+                    const file = new File([croppedBlob], `activity_header_${Date.now()}.jpg`, { type: 'image/jpeg' });
                     setFormData({ ...formData, header_image: file });
                     setCropper({ show: false, image: null });
                 }}

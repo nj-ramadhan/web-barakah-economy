@@ -91,12 +91,12 @@ class Activity(models.Model):
 
     @property
     def get_image_url(self):
-        if self.header_image and self.header_image.name:
+        if self.header_image and self.header_image.name and self.header_image.storage.exists(self.header_image.name):
             return self.header_image.url
         if self.event:
-            event_image = self.event.header_image if (self.event.header_image and self.event.header_image.name) else self.event.thumbnail
-            if event_image and event_image.name:
-                return event_image.url
+            for candidate in (self.event.thumbnail, self.event.header_image):
+                if candidate and candidate.name and candidate.storage.exists(candidate.name):
+                    return candidate.url
         return None
 
     class Meta:

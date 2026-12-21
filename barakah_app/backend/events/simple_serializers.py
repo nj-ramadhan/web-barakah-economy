@@ -20,6 +20,17 @@ class EventSimpleSerializer(serializers.ModelSerializer):
             'additional_info', 'additional_link', 'additional_links'
         ]
 
+    def to_representation(self, instance):
+        rep = super().to_representation(instance)
+        request = self.context.get('request')
+        resolved_url = None
+        for field in (instance.thumbnail, instance.header_image):
+            if field and field.name and field.storage.exists(field.name):
+                resolved_url = request.build_absolute_uri(field.url) if request else field.url
+                break
+        rep['thumbnail'] = resolved_url
+        return rep
+
     def get_registration_count(self, obj):
         try:
             return obj.registrations.count()

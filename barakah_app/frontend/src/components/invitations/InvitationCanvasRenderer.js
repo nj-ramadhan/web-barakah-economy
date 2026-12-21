@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { getMediaUrl } from '../../utils/mediaUtils';
 import {
     DEFAULT_CLIENT_DATA,
+    LAYER_FILTER_OPTIONS,
     formatIndonesianDate,
     getPhotoShapeStyle,
     resolveTokens,
@@ -162,7 +163,14 @@ const InvitationCanvasRenderer = ({
     const cd = { ...DEFAULT_CLIENT_DATA, ...(clientData || {}) };
     const [copiedIdx, setCopiedIdx] = useState(null);
     const [lightboxUrl, setLightboxUrl] = useState(null);
-    const [rsvpForm, setRsvpForm] = useState({ guest_name: guestName !== 'Tamu Undangan' ? guestName : '', attendance: 'hadir', guest_count: 1, message: '' });
+    const [rsvpForm, setRsvpForm] = useState({
+        guest_name: guestName !== 'Tamu Undangan' ? guestName : '',
+        guest_relation: '',
+        attendance: 'hadir',
+        guest_count: 1,
+        message: '',
+    });
+    const [rsvpFilter, setRsvpFilter] = useState('all');
     const [submittingRsvp, setSubmittingRsvp] = useState(false);
     const [rsvpFeedback, setRsvpFeedback] = useState(null);
     const [snapGuides, setSnapGuides] = useState({ xCenter: false, yCenter: false });
@@ -178,9 +186,15 @@ const InvitationCanvasRenderer = ({
         return cd[slotKey] || '';
     };
 
-    // Load Google Fonts dynamically
+    // Load Google Fonts dynamically (global theme fonts + any per-layer custom Google Font)
+    const layerCustomFontsKey = (sections || [])
+        .flatMap((s) => (s.layers || []).map((l) => l.style?.fontFamily))
+        .filter((f) => f && !['script', 'heading', 'body'].includes(f))
+        .join('|');
+
     useEffect(() => {
-        const fonts = Array.from(new Set([theme.headingFont, theme.scriptFont, theme.bodyFont].filter(Boolean)));
+        const extraFonts = layerCustomFontsKey ? layerCustomFontsKey.split('|') : [];
+        const fonts = Array.from(new Set([theme.headingFont, theme.scriptFont, theme.bodyFont, ...extraFonts].filter(Boolean)));
         if (fonts.length === 0) return;
         const families = fonts.map((f) => `family=${encodeURIComponent(f).replace(/%20/g, '+')}:wght@400;500;600;700`).join('&');
         const href = `https://fonts.googleapis.com/css2?${families}&display=swap`;
@@ -193,7 +207,7 @@ const InvitationCanvasRenderer = ({
             document.head.appendChild(el);
         }
         if (el.href !== href) el.href = href;
-    }, [theme.headingFont, theme.scriptFont, theme.bodyFont]);
+    }, [theme.headingFont, theme.scriptFont, theme.bodyFont, layerCustomFontsKey]);
 
     // Studio pointer move/up handlers for freeform drag & resize
     useEffect(() => {
@@ -259,6 +273,7 @@ const InvitationCanvasRenderer = ({
         e.preventDefault();
         onSelectSection?.(sectionId);
         onSelectLayer?.(sectionId, layer.id);
+        if (layer.locked) return;
         const containerEl = sectionRefs.current[sectionId];
         if (!containerEl) return;
         dragState.current = {
@@ -312,12 +327,28 @@ const InvitationCanvasRenderer = ({
         if (fontKey === 'script') return `"${theme.scriptFont}", cursive`;
         if (fontKey === 'heading') return `"${theme.headingFont}", serif`;
         if (fontKey === 'body') return `"${theme.bodyFont}", sans-serif`;
-        return fontKey || `"${theme.bodyFont}", sans-serif`;
+        if (fontKey) return `"${fontKey}", serif`;
+        return `"${theme.bodyFont}", sans-serif`;
+    };
+
+    const getLayerFilterCss = (st) => {
+        const parts = [];
+        if (st.filterPreset && st.filterPreset !== 'none') {
+            const found = LAYER_FILTER_OPTIONS.find((f) => f.key === st.filterPreset);
+            if (found?.css) parts.push(found.css);
+        }
+        if (st.shadow) parts.push('drop-shadow(0 6px 12px rgba(0,0,0,0.28))');
+        return parts.length > 0 ? parts.join(' ') : undefined;
     };
 
     const renderLayer = (section, layer) => {
+        if (layer.hidden && mode !== 'studio') return null;
         const isSelected = mode === 'studio' && selectedSectionId === section.id && selectedLayerId === layer.id;
         const st = layer.style || {};
+        const animClass =
+            mode !== 'studio' && layer.animation && layer.animation !== 'none'
+                ? `inv-anim-${layer.animation}`
+                : '';
 
         let inner = null;
         if (layer.type === 'image') {
@@ -330,6 +361,7 @@ const InvitationCanvasRenderer = ({
                     style={{
                         objectFit: st.objectFit || 'contain',
                         borderRadius: st.borderRadius ? `${st.borderRadius}px` : undefined,
+                        mixBlendMode: st.blendMode && st.blendMode !== 'normal' ? st.blendMode : undefined,
                     }}
                 />
             );
@@ -345,14 +377,44 @@ const InvitationCanvasRenderer = ({
                     style={{ borderWidth: `${st.borderWidth ?? 3}px` }}
                 />
             );
+        } else if (layer.type === 'divider') {
+            const lineColor = st.lineColor || theme.secondaryColor || '#D4AF37';
+            const lineWidth = st.lineWidth ?? 2;
+            const lineStyle = st.lineStyle || 'solid';
+            inner = (
+                <div className="w-full h-full flex items-center justify-center gap-2 pointer-events-none">
+                    <div className="flex-1" style={{ borderTop: `${lineWidth}px ${lineStyle} ${lineColor}` }} />
+                    {st.withDiamond !== false && (
+                        <span
+                            className="inline-block w-2.5 h-2.5 rotate-45 shrink-0"
+                            style={{ backgroundColor: lineColor }}
+                        />
+                    )}
+                    <div className="flex-1" style={{ borderTop: `${lineWidth}px ${lineStyle} ${lineColor}` }} />
+                </div>
+            );
         } else if (layer.type === 'shape') {
+            const shapeBg =
+                st.bgMode === 'gradient' && st.bgGradientTo
+                    ? `linear-gradient(${st.bgGradientAngle ?? 135}deg, ${st.bgColor || 'rgba(255,255,255,0.2)'}, ${st.bgGradientTo})`
+                    : undefined;
+            const shapeRadius =
+                st.shapeType === 'circle' || st.shapeType === 'pill'
+                    ? '9999px'
+                    : st.shapeType === 'arch'
+                    ? '9999px 9999px 16px 16px'
+                    : `${st.borderRadius ?? 16}px`;
             inner = (
                 <div
                     className="w-full h-full pointer-events-none"
                     style={{
-                        backgroundColor: st.bgColor || 'rgba(255,255,255,0.12)',
-                        border: `${st.borderWidth ?? 1}px solid ${st.borderColor || theme.secondaryColor}`,
-                        borderRadius: `${st.borderRadius ?? 16}px`,
+                        backgroundColor: shapeBg ? undefined : (st.bgColor || 'rgba(255,255,255,0.12)'),
+                        background: shapeBg,
+                        border: `${st.borderWidth ?? 1}px ${st.borderStyle || 'solid'} ${st.borderColor || theme.secondaryColor}`,
+                        borderRadius: shapeRadius,
+                        backdropFilter: st.backdropBlur ? `blur(${st.backdropBlur}px)` : undefined,
+                        WebkitBackdropFilter: st.backdropBlur ? `blur(${st.backdropBlur}px)` : undefined,
+                        boxShadow: st.shadow ? '0 10px 28px rgba(0,0,0,0.18)' : undefined,
                     }}
                 />
             );
@@ -378,6 +440,7 @@ const InvitationCanvasRenderer = ({
                         borderRadius: `${st.borderRadius ?? 999}px`,
                         fontSize: `${st.fontSize || 13}px`,
                         fontWeight: st.fontWeight || '600',
+                        border: st.borderWidth ? `${st.borderWidth}px solid ${st.borderColor || 'transparent'}` : undefined,
                     }}
                 >
                     {resolveTokens(layer.text || 'Tombol', cd, guestName)}
@@ -386,18 +449,25 @@ const InvitationCanvasRenderer = ({
         } else {
             inner = (
                 <div
-                    className="w-full h-full flex items-center justify-center px-1 break-words select-none pointer-events-none"
+                    className="w-full h-full flex items-center justify-center break-words select-none pointer-events-none"
                     style={{
                         fontFamily: getLayerFontFamily(st.fontFamily),
                         fontSize: `${st.fontSize || 24}px`,
                         fontWeight: st.fontWeight || '600',
+                        fontStyle: st.italic ? 'italic' : 'normal',
+                        textTransform: st.textTransform || 'none',
                         color: st.color || section.textColor || theme.textColor,
                         textAlign: st.textAlign || 'center',
                         letterSpacing: `${st.letterSpacing || 0}px`,
                         lineHeight: st.lineHeight || 1.25,
+                        backgroundColor: st.bgColor || 'transparent',
+                        borderRadius: st.borderRadius ? `${st.borderRadius}px` : undefined,
+                        border: st.borderWidth ? `${st.borderWidth}px solid ${st.borderColor || theme.secondaryColor}` : undefined,
+                        padding: st.padding ? `${st.padding}px` : '2px 4px',
+                        textShadow: st.textShadow ? '0 2px 8px rgba(0,0,0,0.35)' : undefined,
                     }}
                 >
-                    <span className="w-full">{resolveTokens(layer.text || '', cd, guestName)}</span>
+                    <span className="w-full whitespace-pre-line">{resolveTokens(layer.text || '', cd, guestName)}</span>
                 </div>
             );
         }
@@ -413,26 +483,28 @@ const InvitationCanvasRenderer = ({
                         onSelectLayer?.(section.id, layer.id);
                     }
                 }}
-                className={`absolute ${mode === 'studio' ? 'cursor-move group' : ''}`}
+                className={`absolute ${mode === 'studio' ? (layer.locked ? 'cursor-not-allowed group' : 'cursor-move group') : ''}`}
                 style={{
                     left: `${layer.x ?? 10}%`,
                     top: `${layer.y ?? 10}%`,
                     width: `${layer.w ?? 30}%`,
                     height: `${layer.h ?? 20}%`,
                     transform: `rotate(${layer.rotation || 0}deg) scaleX(${layer.flipX ? -1 : 1}) scaleY(${layer.flipY ? -1 : 1})`,
-                    opacity: layer.opacity ?? 1,
+                    opacity: layer.hidden ? 0.25 : (layer.opacity ?? 1),
                     zIndex: layer.zIndex || 10,
-                    filter: st.shadow ? 'drop-shadow(0 6px 12px rgba(0,0,0,0.28))' : undefined,
-                    outline: isSelected ? '2px solid #10b981' : mode === 'studio' ? '1px dashed transparent' : 'none',
+                    filter: getLayerFilterCss(st),
+                    outline: isSelected ? `2px solid ${layer.locked ? '#f59e0b' : '#10b981'}` : mode === 'studio' ? '1px dashed transparent' : 'none',
                 }}
             >
-                {inner}
+                <div className={`w-full h-full ${animClass}`}>
+                    {inner}
+                </div>
                 {mode === 'studio' && (
                     <>
-                        <div className={`absolute -top-5 left-0 px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-600 text-white whitespace-nowrap shadow ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-90'} pointer-events-none`}>
-                            {layer.name}
+                        <div className={`absolute -top-5 left-0 px-1.5 py-0.5 rounded text-[9px] font-bold ${layer.locked ? 'bg-amber-600' : 'bg-emerald-600'} text-white whitespace-nowrap shadow ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-90'} pointer-events-none`}>
+                            {layer.locked ? '🔒 ' : ''}{layer.hidden ? '👁 ' : ''}{layer.name}
                         </div>
-                        {isSelected && (
+                        {isSelected && !layer.locked && (
                             <div
                                 onPointerDown={(e) => startLayerDrag(e, section.id, layer, 'resize')}
                                 title="Tarik untuk ubah ukuran"
@@ -875,22 +947,94 @@ const InvitationCanvasRenderer = ({
                 );
             }
 
-            case 'rsvp':
+            case 'rsvp': {
+                const displayRsvps =
+                    rsvps.length > 0
+                        ? rsvps
+                        : mode !== 'public'
+                        ? [
+                              {
+                                  id: 'sample-1',
+                                  guest_name: 'H. Ridwan & Keluarga',
+                                  guest_relation: 'Keluarga Besar',
+                                  attendance: 'hadir',
+                                  guest_count: 2,
+                                  message: 'Barakallahu lakuma wa baraka alaikuma. Semoga menjadi keluarga sakinah mawaddah warahmah.',
+                                  created_at: new Date().toISOString(),
+                              },
+                              {
+                                  id: 'sample-2',
+                                  guest_name: 'Nadia Putri',
+                                  guest_relation: 'Sahabat Kuliah',
+                                  attendance: 'ragu',
+                                  guest_count: 1,
+                                  message: 'Selamat menempuh hidup baru! InsyaAllah diusahakan hadir, doa terbaik untuk kalian berdua.',
+                                  created_at: new Date().toISOString(),
+                              },
+                          ]
+                        : [];
+
+                const hadirItems = displayRsvps.filter((w) => w.attendance === 'hadir');
+                const hadirGuestsTotal = hadirItems.reduce((sum, w) => sum + (Number(w.guest_count) || 1), 0);
+                const tidakHadirCount = displayRsvps.filter((w) => w.attendance === 'tidak_hadir').length;
+                const raguCount = displayRsvps.filter((w) => w.attendance === 'ragu').length;
+                const filteredWishes =
+                    rsvpFilter === 'all'
+                        ? displayRsvps
+                        : displayRsvps.filter((w) => w.attendance === rsvpFilter);
+
                 return (
                     <div className={`relative z-10 px-5 ${alignCls}`}>
                         <h3 className="text-3xl" style={{ fontFamily: `"${theme.scriptFont}", cursive`, color: secAccent }}>
                             {cfg.sectionTitle || 'Konfirmasi Kehadiran & Ucapan'}
                         </h3>
-                        <p className="text-xs opacity-80 mt-2 max-w-sm mx-auto">
-                            {cfg.subtitle || 'Mohon konfirmasi kehadiran dan tuliskan doa terbaik Anda.'}
+                        <p className="text-xs opacity-80 mt-2 max-w-sm mx-auto leading-relaxed">
+                            {cfg.subtitle || 'Mohon konfirmasi kehadiran dan tuliskan ucapan doa terbaik Anda.'}
                         </p>
+
+                        {/* Real-Time Attendance Stats */}
+                        {cfg.showStats !== false && (
+                            <div className="grid grid-cols-3 gap-2 mt-4 max-w-sm mx-auto">
+                                <div
+                                    className="rounded-xl p-2.5 border text-center"
+                                    style={{ backgroundColor: secCardBg, borderColor: `${secAccent}28`, color: theme.textColor }}
+                                >
+                                    <div className="text-lg font-extrabold leading-none" style={{ color: '#059669' }}>
+                                        {hadirItems.length}
+                                    </div>
+                                    <div className="text-[10px] font-bold mt-1 opacity-80">Akan Hadir</div>
+                                    <div className="text-[9px] opacity-60">{hadirGuestsTotal} Orang</div>
+                                </div>
+                                <div
+                                    className="rounded-xl p-2.5 border text-center"
+                                    style={{ backgroundColor: secCardBg, borderColor: `${secAccent}28`, color: theme.textColor }}
+                                >
+                                    <div className="text-lg font-extrabold leading-none" style={{ color: '#d97706' }}>
+                                        {raguCount}
+                                    </div>
+                                    <div className="text-[10px] font-bold mt-1 opacity-80">Masih Ragu</div>
+                                    <div className="text-[9px] opacity-60">Responden</div>
+                                </div>
+                                <div
+                                    className="rounded-xl p-2.5 border text-center"
+                                    style={{ backgroundColor: secCardBg, borderColor: `${secAccent}28`, color: theme.textColor }}
+                                >
+                                    <div className="text-lg font-extrabold leading-none" style={{ color: '#e11d48' }}>
+                                        {tidakHadirCount}
+                                    </div>
+                                    <div className="text-[10px] font-bold mt-1 opacity-80">Tidak Hadir</div>
+                                    <div className="text-[9px] opacity-60">Kirim Doa</div>
+                                </div>
+                            </div>
+                        )}
+
                         <form
                             onSubmit={handleRsvpSubmit}
-                            className="mt-5 p-4 rounded-2xl border shadow-sm text-left space-y-3"
+                            className="mt-4 p-4 rounded-2xl border shadow-sm text-left space-y-3"
                             style={{ backgroundColor: secCardBg, borderColor: `${secAccent}30`, color: theme.textColor }}
                         >
                             <div>
-                                <label className="block text-[11px] font-semibold mb-1">Nama Anda</label>
+                                <label className="block text-[11px] font-semibold mb-1">Nama Anda *</label>
                                 <input
                                     type="text"
                                     required
@@ -902,51 +1046,93 @@ const InvitationCanvasRenderer = ({
                                     style={{ borderColor: `${secAccent}40` }}
                                 />
                             </div>
-                            <div className={`grid ${cfg.showGuestCount !== false ? 'grid-cols-2' : 'grid-cols-1'} gap-2.5`}>
+
+                            {cfg.showRelationField !== false && (
                                 <div>
-                                    <label className="block text-[11px] font-semibold mb-1">Kehadiran</label>
-                                    <select
+                                    <label className="block text-[11px] font-semibold mb-1">Hubungan / Asal (Opsional)</label>
+                                    <input
+                                        type="text"
                                         disabled={mode === 'studio'}
-                                        value={rsvpForm.attendance}
-                                        onChange={(e) => setRsvpForm((p) => ({ ...p, attendance: e.target.value }))}
+                                        value={rsvpForm.guest_relation || ''}
+                                        onChange={(e) => setRsvpForm((p) => ({ ...p, guest_relation: e.target.value }))}
+                                        placeholder="Misal: Keluarga, Sahabat, Rekan Kerja"
                                         className="w-full px-3 py-2 rounded-lg border text-xs bg-transparent"
                                         style={{ borderColor: `${secAccent}40` }}
-                                    >
-                                        <option value="hadir">Hadir</option>
-                                        <option value="tidak_hadir">Tidak Hadir</option>
-                                        <option value="ragu">Masih Ragu</option>
-                                    </select>
+                                    />
                                 </div>
-                                {cfg.showGuestCount !== false && (
-                                    <div>
-                                        <label className="block text-[11px] font-semibold mb-1">Jumlah Tamu</label>
-                                        <input
-                                            type="number"
-                                            min="1"
-                                            max="20"
-                                            disabled={mode === 'studio'}
-                                            value={rsvpForm.guest_count}
-                                            onChange={(e) => setRsvpForm((p) => ({ ...p, guest_count: Number(e.target.value) || 1 }))}
-                                            className="w-full px-3 py-2 rounded-lg border text-xs bg-transparent"
-                                            style={{ borderColor: `${secAccent}40` }}
-                                        />
-                                    </div>
-                                )}
-                            </div>
+                            )}
+
                             <div>
-                                <label className="block text-[11px] font-semibold mb-1">Ucapan &amp; Doa</label>
+                                <label className="block text-[11px] font-semibold mb-1.5">Konfirmasi Kehadiran *</label>
+                                <div className="grid grid-cols-3 gap-1.5">
+                                    {[
+                                        { key: 'hadir', label: 'Akan Hadir', icon: 'check_circle', activeBg: '#059669' },
+                                        { key: 'tidak_hadir', label: 'Tidak Hadir', icon: 'cancel', activeBg: '#e11d48' },
+                                        { key: 'ragu', label: 'Masih Ragu', icon: 'help', activeBg: '#d97706' },
+                                    ].map((opt) => {
+                                        const selected = rsvpForm.attendance === opt.key;
+                                        return (
+                                            <button
+                                                key={opt.key}
+                                                type="button"
+                                                disabled={mode === 'studio'}
+                                                onClick={() => setRsvpForm((p) => ({ ...p, attendance: opt.key }))}
+                                                className="py-2 px-1.5 rounded-xl border text-[10px] font-bold flex flex-col items-center justify-center gap-0.5 transition"
+                                                style={{
+                                                    backgroundColor: selected ? opt.activeBg : 'transparent',
+                                                    borderColor: selected ? opt.activeBg : `${secAccent}40`,
+                                                    color: selected ? '#FFFFFF' : theme.textColor,
+                                                }}
+                                            >
+                                                <span className="material-icons text-sm">{opt.icon}</span>
+                                                <span>{opt.label}</span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            {cfg.showGuestCount !== false && rsvpForm.attendance !== 'tidak_hadir' && (
+                                <div className="flex items-center justify-between gap-2 py-1">
+                                    <label className="text-[11px] font-semibold">Jumlah Tamu yang Hadir</label>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            disabled={mode === 'studio' || rsvpForm.guest_count <= 1}
+                                            onClick={() => setRsvpForm((p) => ({ ...p, guest_count: Math.max(1, (p.guest_count || 1) - 1) }))}
+                                            className="w-7 h-7 rounded-lg border font-bold flex items-center justify-center disabled:opacity-40"
+                                            style={{ borderColor: `${secAccent}45` }}
+                                        >
+                                            -
+                                        </button>
+                                        <span className="w-8 text-center text-xs font-extrabold">{rsvpForm.guest_count || 1}</span>
+                                        <button
+                                            type="button"
+                                            disabled={mode === 'studio' || rsvpForm.guest_count >= 20}
+                                            onClick={() => setRsvpForm((p) => ({ ...p, guest_count: Math.min(20, (p.guest_count || 1) + 1) }))}
+                                            className="w-7 h-7 rounded-lg border font-bold flex items-center justify-center disabled:opacity-40"
+                                            style={{ borderColor: `${secAccent}45` }}
+                                        >
+                                            +
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+
+                            <div>
+                                <label className="block text-[11px] font-semibold mb-1">Ucapan &amp; Doa untuk Mempelai</label>
                                 <textarea
                                     rows={3}
                                     disabled={mode === 'studio'}
                                     value={rsvpForm.message}
                                     onChange={(e) => setRsvpForm((p) => ({ ...p, message: e.target.value }))}
-                                    placeholder="Tuliskan ucapan selamat & doa..."
+                                    placeholder="Tuliskan ucapan selamat & doa terbaik Anda..."
                                     className="w-full px-3 py-2 rounded-lg border text-xs bg-transparent"
                                     style={{ borderColor: `${secAccent}40` }}
                                 />
                             </div>
                             {rsvpFeedback && (
-                                <p className={`text-xs font-medium ${rsvpFeedback.type === 'success' ? 'text-emerald-600' : 'text-red-500'}`}>
+                                <p className={`text-xs font-semibold ${rsvpFeedback.type === 'success' ? 'text-emerald-600' : 'text-red-500'}`}>
                                     {rsvpFeedback.text}
                                 </p>
                             )}
@@ -961,32 +1147,107 @@ const InvitationCanvasRenderer = ({
                         </form>
 
                         {cfg.showWishesList !== false && (
-                            <div className="mt-4 space-y-2.5 max-h-64 overflow-y-auto text-left">
-                                {(rsvps.length > 0 ? rsvps : mode !== 'public' ? [
-                                    { id: 'sample-1', guest_name: 'H. Ridwan & Keluarga', attendance: 'hadir', message: 'Barakallahu lakuma wa baraka alaikuma. Semoga menjadi keluarga sakinah mawaddah warahmah.' },
-                                ] : []).map((w) => (
-                                    <div
-                                        key={w.id}
-                                        className="p-3 rounded-xl border text-xs"
-                                        style={{ backgroundColor: secCardBg, borderColor: `${secAccent}20`, color: theme.textColor }}
-                                    >
-                                        <div className="flex items-center justify-between gap-2">
-                                            <span className="font-bold">{w.guest_name}</span>
-                                            <span
-                                                className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
-                                                style={{ backgroundColor: `${secAccent}18`, color: secAccent }}
+                            <div className="mt-5 text-left space-y-2.5">
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                    <h4 className="text-xs font-extrabold uppercase tracking-wider opacity-80">
+                                        Ucapan &amp; Doa ({displayRsvps.length})
+                                    </h4>
+                                    <div className="flex gap-1 text-[10px] font-bold">
+                                        {[
+                                            { key: 'all', label: 'Semua' },
+                                            { key: 'hadir', label: 'Hadir' },
+                                            { key: 'tidak_hadir', label: 'Tidak' },
+                                            { key: 'ragu', label: 'Ragu' },
+                                        ].map((f) => (
+                                            <button
+                                                key={f.key}
+                                                type="button"
+                                                onClick={() => setRsvpFilter(f.key)}
+                                                className="px-2 py-0.5 rounded-full border transition"
+                                                style={{
+                                                    backgroundColor: rsvpFilter === f.key ? secAccent : 'transparent',
+                                                    borderColor: `${secAccent}45`,
+                                                    color: rsvpFilter === f.key ? '#FFFFFF' : theme.textColor,
+                                                }}
                                             >
-                                                {w.attendance === 'hadir' ? 'Hadir' : w.attendance === 'tidak_hadir' ? 'Tidak Hadir' : 'Masih Ragu'}
-                                            </span>
-                                        </div>
-                                        {w.message && <p className="mt-1 opacity-80 leading-relaxed">{w.message}</p>}
+                                                {f.label}
+                                            </button>
+                                        ))}
                                     </div>
-                                ))}
+                                </div>
+
+                                <div className="space-y-2.5 max-h-80 overflow-y-auto pr-0.5">
+                                    {filteredWishes.length === 0 ? (
+                                        <p className="text-xs text-center py-4 opacity-60">
+                                            Belum ada ucapan di kategori ini. Jadilah yang pertama mengirim doa!
+                                        </p>
+                                    ) : (
+                                        filteredWishes.map((w) => {
+                                            const initial = (w.guest_name || 'T').trim().charAt(0).toUpperCase();
+                                            const badgeColor =
+                                                w.attendance === 'hadir'
+                                                    ? '#059669'
+                                                    : w.attendance === 'tidak_hadir'
+                                                    ? '#e11d48'
+                                                    : '#d97706';
+                                            const badgeText =
+                                                w.attendance === 'hadir'
+                                                    ? `Hadir (${w.guest_count || 1} org)`
+                                                    : w.attendance === 'tidak_hadir'
+                                                    ? 'Tidak Hadir'
+                                                    : 'Masih Ragu';
+                                            const timeStr = w.created_at
+                                                ? new Date(w.created_at).toLocaleDateString('id-ID', {
+                                                      day: 'numeric',
+                                                      month: 'short',
+                                                      year: 'numeric',
+                                                  })
+                                                : '';
+                                            return (
+                                                <div
+                                                    key={w.id}
+                                                    className="p-3 rounded-xl border text-xs flex items-start gap-2.5"
+                                                    style={{ backgroundColor: secCardBg, borderColor: `${secAccent}22`, color: theme.textColor }}
+                                                >
+                                                    <div
+                                                        className="w-8 h-8 rounded-full flex items-center justify-center font-extrabold text-xs text-white shrink-0"
+                                                        style={{ backgroundColor: secAccent }}
+                                                    >
+                                                        {initial}
+                                                    </div>
+                                                    <div className="min-w-0 flex-1">
+                                                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                                                            <div className="min-w-0">
+                                                                <span className="font-bold">{w.guest_name}</span>
+                                                                {w.guest_relation && (
+                                                                    <span className="ml-1.5 text-[10px] opacity-65">• {w.guest_relation}</span>
+                                                                )}
+                                                            </div>
+                                                            <span
+                                                                className="px-2 py-0.5 rounded-full text-[9px] font-bold shrink-0"
+                                                                style={{ backgroundColor: `${badgeColor}1a`, color: badgeColor }}
+                                                            >
+                                                                {badgeText}
+                                                            </span>
+                                                        </div>
+                                                        {w.message && (
+                                                            <p className="mt-1.5 opacity-85 leading-relaxed whitespace-pre-line">{w.message}</p>
+                                                        )}
+                                                        {timeStr && (
+                                                            <p className="mt-1 text-[9px] opacity-50">{timeStr}</p>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            );
+                                        })
+                                    )}
+                                </div>
                             </div>
                         )}
                         {renderCustomListBlock()}
                     </div>
                 );
+            }
 
             case 'closing': {
                 const closingText = cfg.closingText || cd.closing_text;
@@ -1046,6 +1307,16 @@ const InvitationCanvasRenderer = ({
                 '--tw-ring-color': theme.secondaryColor,
             }}
         >
+            <style>{`
+                @keyframes invFloat { 0%,100% { transform: translateY(0px); } 50% { transform: translateY(-7px); } }
+                @keyframes invSway { 0%,100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+                @keyframes invPulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.78; transform: scale(1.04); } }
+                @keyframes invFadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+                .inv-anim-float { animation: invFloat 4.2s ease-in-out infinite; }
+                .inv-anim-sway { animation: invSway 5s ease-in-out infinite; transform-origin: top center; }
+                .inv-anim-pulse { animation: invPulse 3.5s ease-in-out infinite; }
+                .inv-anim-fade-in { animation: invFadeIn 0.8s ease-out both; }
+            `}</style>
             {/* Global Background Texture */}
             {theme.globalBgImage && (
                 <div

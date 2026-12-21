@@ -1,4 +1,4 @@
-// Rich self-contained vector ornaments, Islamic calligraphy, frames, dividers, and background textures
+// Rich self-contained vector ornaments, Islamic calligraphy, Javanese/Nusantara heritage, frames, dividers, stickers, and background textures
 
 const svgUri = (svg) => `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 
@@ -6,17 +6,19 @@ export const STUDIO_ASSET_CATEGORIES = [
     { key: 'all', label: 'Semua' },
     { key: 'floral', label: 'Bunga & Daun' },
     { key: 'islamic', label: 'Islami' },
+    { key: 'javanese', label: 'Adat & Nusantara' },
     { key: 'frame', label: 'Bingkai' },
     { key: 'divider', label: 'Divider & Stiker' },
     { key: 'background', label: 'Background' },
 ];
 
 export const STUDIO_BUILTIN_ASSETS = [
-    // === FLORAL & BOTANICAL ===
+    // === FLORAL & BOTANICAL (12) ===
     {
         id: 'fl-corner-gold',
         category: 'floral',
         name: 'Sudut Floral Emas',
+        isCorner: true,
         defaultW: 36,
         defaultH: 22,
         src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" fill="none"><path d="M10 170 C15 90, 60 25, 170 12" stroke="#B08D57" stroke-width="2" stroke-opacity="0.75"/><path d="M22 145 C42 115, 78 90, 115 72" stroke="#B08D57" stroke-width="1.3" stroke-opacity="0.5"/><ellipse cx="52" cy="68" rx="16" ry="7" transform="rotate(-35 52 68)" fill="#E6D5B8" fill-opacity="0.85"/><ellipse cx="88" cy="40" rx="15" ry="6" transform="rotate(-15 88 40)" fill="#E6D5B8" fill-opacity="0.85"/><ellipse cx="32" cy="108" rx="14" ry="6" transform="rotate(-62 32 108)" fill="#E6D5B8" fill-opacity="0.75"/><circle cx="40" cy="44" r="11" fill="#B08D57" fill-opacity="0.3"/><circle cx="40" cy="44" r="5" fill="#B08D57" fill-opacity="0.85"/></svg>`),
@@ -25,6 +27,7 @@ export const STUDIO_BUILTIN_ASSETS = [
         id: 'fl-corner-rose',
         category: 'floral',
         name: 'Sudut Mawar Dusty Rose',
+        isCorner: true,
         defaultW: 38,
         defaultH: 24,
         src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" fill="none"><path d="M12 168 C22 86, 74 28, 168 12" stroke="#9C4E5D" stroke-width="1.8" stroke-opacity="0.7"/><circle cx="42" cy="48" r="15" fill="#F3CBD3" fill-opacity="0.9"/><circle cx="42" cy="48" r="7" fill="#B55264" fill-opacity="0.75"/><circle cx="72" cy="30" r="10" fill="#FADCE2" fill-opacity="0.9"/><ellipse cx="98" cy="36" rx="16" ry="6.5" transform="rotate(-20 98 36)" fill="#8CA891" fill-opacity="0.75"/><ellipse cx="32" cy="88" rx="14" ry="6" transform="rotate(-65 32 88)" fill="#8CA891" fill-opacity="0.75"/><ellipse cx="58" cy="76" rx="12" ry="5" transform="rotate(-40 58 76)" fill="#A3C1AD" fill-opacity="0.7"/></svg>`),
@@ -53,13 +56,71 @@ export const STUDIO_BUILTIN_ASSETS = [
         defaultH: 34,
         src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 160" fill="none"><ellipse cx="110" cy="80" rx="85" ry="48" fill="#F4C2C2" fill-opacity="0.35"/><ellipse cx="155" cy="88" rx="75" ry="42" fill="#F7E3AF" fill-opacity="0.35"/><ellipse cx="128" cy="64" rx="64" ry="34" fill="#E8B4BC" fill-opacity="0.3"/></svg>`),
     },
+    {
+        id: 'fl-peony-ivory',
+        category: 'floral',
+        name: 'Bunga Peony Ivory',
+        defaultW: 34,
+        defaultH: 26,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" fill="none"><ellipse cx="45" cy="110" rx="26" ry="12" transform="rotate(-30 45 110)" fill="#8CA891" fill-opacity="0.8"/><ellipse cx="135" cy="114" rx="26" ry="12" transform="rotate(28 135 114)" fill="#7A977F" fill-opacity="0.8"/><circle cx="90" cy="84" r="42" fill="#FDF3E7" stroke="#D9B78C" stroke-width="1.5"/><circle cx="90" cy="84" r="30" fill="#F8E2CC" stroke="#D9B78C" stroke-width="1.2"/><circle cx="90" cy="84" r="18" fill="#F3D1B0"/><circle cx="90" cy="84" r="8" fill="#C9975B"/></svg>`),
+    },
+    {
+        id: 'fl-palm-gold',
+        category: 'floral',
+        name: 'Daun Palem Emas',
+        isCorner: true,
+        defaultW: 34,
+        defaultH: 30,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 200" fill="none"><path d="M90 190 V22" stroke="#C59B43" stroke-width="2.4"/><path d="M90 42 L34 18 M90 42 L146 18 M90 66 L22 46 M90 66 L158 46 M90 92 L18 78 M90 92 L162 78 M90 118 L28 112 M90 118 L152 112 M90 144 L44 146 M90 144 L136 146" stroke="#D4AF37" stroke-width="3" stroke-linecap="round" stroke-opacity="0.8"/></svg>`),
+    },
+    {
+        id: 'fl-orchid-white',
+        category: 'floral',
+        name: 'Sudut Anggrek Putih',
+        isCorner: true,
+        defaultW: 38,
+        defaultH: 26,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" fill="none"><path d="M12 165 C28 100, 68 48, 164 16" stroke="#8C9E8C" stroke-width="2"/><g transform="translate(52 54)"><ellipse cx="0" cy="-16" rx="11" ry="16" fill="#FFFFFF" stroke="#E5DEC9"/><ellipse cx="-16" cy="2" rx="15" ry="10" fill="#FAF7F0" stroke="#E5DEC9"/><ellipse cx="16" cy="2" rx="15" ry="10" fill="#FAF7F0" stroke="#E5DEC9"/><ellipse cx="-8" cy="16" rx="10" ry="12" fill="#FFFFFF" stroke="#E5DEC9"/><ellipse cx="8" cy="16" rx="10" ry="12" fill="#FFFFFF" stroke="#E5DEC9"/><circle cx="0" cy="2" r="5" fill="#D4AF37"/></g><g transform="translate(106 32) scale(0.75)"><ellipse cx="0" cy="-16" rx="11" ry="16" fill="#FFFFFF" stroke="#E5DEC9"/><ellipse cx="-16" cy="2" rx="15" ry="10" fill="#FAF7F0" stroke="#E5DEC9"/><ellipse cx="16" cy="2" rx="15" ry="10" fill="#FAF7F0" stroke="#E5DEC9"/><circle cx="0" cy="2" r="5" fill="#D4AF37"/></g></svg>`),
+    },
+    {
+        id: 'fl-sakura-petals',
+        category: 'floral',
+        name: 'Kelopak Sakura Melayang',
+        defaultW: 72,
+        defaultH: 26,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 120" fill="none"><path d="M40 30 C52 18, 66 26, 54 40 C42 46, 32 38, 40 30 Z" fill="#F8C8D4" fill-opacity="0.85"/><path d="M120 72 C134 60, 148 70, 134 84 C122 88, 112 80, 120 72 Z" fill="#F3B3C3" fill-opacity="0.8"/><path d="M210 24 C224 12, 238 22, 224 36 C212 40, 202 32, 210 24 Z" fill="#FADCE2" fill-opacity="0.9"/><path d="M274 74 C288 64, 300 74, 286 88 C274 92, 266 82, 274 74 Z" fill="#F8C8D4" fill-opacity="0.85"/><circle cx="88" cy="48" r="4" fill="#FDE68A" fill-opacity="0.7"/><circle cx="176" cy="54" r="3" fill="#FDE68A" fill-opacity="0.7"/><circle cx="248" cy="58" r="3.5" fill="#FDE68A" fill-opacity="0.7"/></svg>`),
+    },
+    {
+        id: 'fl-olive-branch',
+        category: 'floral',
+        name: 'Daun Olive Rustic',
+        defaultW: 60,
+        defaultH: 18,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 100" fill="none"><path d="M20 68 C100 32, 220 32, 300 68" stroke="#6E7F61" stroke-width="2"/><ellipse cx="74" cy="44" rx="18" ry="6" transform="rotate(-24 74 44)" fill="#8A9B78"/><ellipse cx="118" cy="36" rx="18" ry="6" transform="rotate(18 118 36)" fill="#9EB08A"/><ellipse cx="160" cy="48" rx="18" ry="6" transform="rotate(-12 160 48)" fill="#8A9B78"/><ellipse cx="204" cy="36" rx="18" ry="6" transform="rotate(-18 204 36)" fill="#9EB08A"/><ellipse cx="248" cy="46" rx="18" ry="6" transform="rotate(24 248 46)" fill="#8A9B78"/><circle cx="144" cy="44" r="5" fill="#4C5B42"/><circle cx="182" cy="44" r="5" fill="#4C5B42"/></svg>`),
+    },
+    {
+        id: 'fl-lotus-gold',
+        category: 'floral',
+        name: 'Bunga Teratai Emas',
+        defaultW: 40,
+        defaultH: 22,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120" fill="none"><path d="M100 16 C116 42, 116 74, 100 96 C84 74, 84 42, 100 16 Z" fill="#D4AF37" fill-opacity="0.25" stroke="#B08D57" stroke-width="1.8"/><path d="M100 96 C68 82, 54 52, 64 26 C84 40, 96 66, 100 96 Z" fill="#D4AF37" fill-opacity="0.18" stroke="#B08D57" stroke-width="1.6"/><path d="M100 96 C132 82, 146 52, 136 26 C116 40, 104 66, 100 96 Z" fill="#D4AF37" fill-opacity="0.18" stroke="#B08D57" stroke-width="1.6"/><path d="M100 96 C54 96, 30 78, 28 52 C54 56, 80 74, 100 96 Z" fill="#D4AF37" fill-opacity="0.12" stroke="#B08D57" stroke-width="1.4"/><path d="M100 96 C146 96, 170 78, 172 52 C146 56, 120 74, 100 96 Z" fill="#D4AF37" fill-opacity="0.12" stroke="#B08D57" stroke-width="1.4"/></svg>`),
+    },
+    {
+        id: 'fl-bottom-bloom',
+        category: 'floral',
+        name: 'Rangkaian Bunga Bawah',
+        defaultW: 86,
+        defaultH: 20,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 110" fill="none"><path d="M22 86 C120 40, 260 40, 358 86" stroke="#B08D57" stroke-width="1.8"/><circle cx="190" cy="58" r="20" fill="#F9E5B4" stroke="#B08D57" stroke-width="1.2"/><circle cx="190" cy="58" r="8" fill="#B08D57"/><circle cx="152" cy="64" r="14" fill="#F3CBD3"/><circle cx="228" cy="64" r="14" fill="#F3CBD3"/><ellipse cx="108" cy="68" rx="22" ry="8" transform="rotate(-14 108 68)" fill="#8CA891" fill-opacity="0.85"/><ellipse cx="272" cy="68" rx="22" ry="8" transform="rotate(14 272 68)" fill="#8CA891" fill-opacity="0.85"/></svg>`),
+    },
 
-    // === ISLAMIC & CALLIGRAPHY ===
+    // === ISLAMIC & CALLIGRAPHY (10) ===
     {
         id: 'is-bismillah-gold',
         category: 'islamic',
         name: 'Kaligrafi Bismillah (Emas)',
-        defaultW: 62,
+        defaultW: 66,
         defaultH: 14,
         src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 80" fill="none"><text x="180" y="50" text-anchor="middle" font-family="serif" font-size="34" fill="#B08D57" font-weight="bold">بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ</text><path d="M40 66 H145 M215 66 H320" stroke="#B08D57" stroke-width="1.2" stroke-opacity="0.65"/><circle cx="180" cy="66" r="4" fill="#B08D57"/></svg>`),
     },
@@ -67,9 +128,25 @@ export const STUDIO_BUILTIN_ASSETS = [
         id: 'is-bismillah-white',
         category: 'islamic',
         name: 'Kaligrafi Bismillah (Putih)',
-        defaultW: 62,
+        defaultW: 66,
         defaultH: 14,
         src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 80" fill="none"><text x="180" y="50" text-anchor="middle" font-family="serif" font-size="34" fill="#FAF6EE" font-weight="bold">بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ</text><path d="M40 66 H145 M215 66 H320" stroke="#E7D3B0" stroke-width="1.2" stroke-opacity="0.75"/><circle cx="180" cy="66" r="4" fill="#E7D3B0"/></svg>`),
+    },
+    {
+        id: 'is-salam-gold',
+        category: 'islamic',
+        name: 'Kaligrafi Assalamualaikum',
+        defaultW: 68,
+        defaultH: 14,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 84" fill="none"><text x="200" y="50" text-anchor="middle" font-family="serif" font-size="30" fill="#B08D57" font-weight="bold">السَّلاَمُ عَلَيْكُمْ وَرَحْمَةُ اللهِ وَبَرَكَاتُهُ</text><path d="M55 68 H168 M232 68 H345" stroke="#B08D57" stroke-width="1.2" stroke-opacity="0.6"/><path d="M200 60 L208 68 L200 76 L192 68 Z" fill="#B08D57"/></svg>`),
+    },
+    {
+        id: 'is-barakallah-gold',
+        category: 'islamic',
+        name: 'Kaligrafi Barakallahu Lakuma',
+        defaultW: 72,
+        defaultH: 16,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 90" fill="none"><text x="210" y="46" text-anchor="middle" font-family="serif" font-size="28" fill="#B08D57" font-weight="bold">بَارَكَ اللّٰهُ لَكُمَا وَبَارَكَ عَلَيْكُمَا</text><text x="210" y="74" text-anchor="middle" font-family="serif" font-size="12" fill="#8C6D3F" letter-spacing="2">BARAKALLAHU LAKUMA WA BARAKA ALAIKUMA</text></svg>`),
     },
     {
         id: 'is-star-rub',
@@ -95,8 +172,76 @@ export const STUDIO_BUILTIN_ASSETS = [
         defaultH: 30,
         src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 200" fill="none"><line x1="60" y1="0" x2="60" y2="52" stroke="#D4AF37" stroke-width="2"/><path d="M44 52 H76 L86 72 L76 138 H44 L34 72 Z" stroke="#D4AF37" stroke-width="2" fill="#D4AF37" fill-opacity="0.16"/><path d="M60 38 L70 52 H50 Z" fill="#D4AF37"/><circle cx="60" cy="96" r="10" fill="#FDE68A" fill-opacity="0.8"/><path d="M48 138 L60 156 L72 138 Z" fill="#D4AF37"/></svg>`),
     },
+    {
+        id: 'is-crescent-star',
+        category: 'islamic',
+        name: 'Bulan Sabit & Bintang',
+        defaultW: 24,
+        defaultH: 20,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140" fill="none"><path d="M84 26 A44 44 0 1 0 112 96 A34 34 0 1 1 84 26 Z" fill="#D4AF37" fill-opacity="0.85"/><path d="M96 42 L100 52 L110 54 L102 60 L104 70 L96 65 L88 70 L90 60 L82 54 L92 52 Z" fill="#FDE68A" stroke="#B08D57" stroke-width="1"/></svg>`),
+    },
+    {
+        id: 'is-mosque-silhouette',
+        category: 'islamic',
+        name: 'Siluet Masjid Emas',
+        defaultW: 86,
+        defaultH: 24,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120" fill="none"><path d="M10 112 H350 V98 H320 V58 L312 42 L304 58 V98 H266 C266 72, 232 52, 180 28 C128 52, 94 72, 94 98 H56 V58 L48 42 L40 58 V98 H10 Z" fill="#D4AF37" fill-opacity="0.22" stroke="#B08D57" stroke-width="1.6"/><line x1="180" y1="12" x2="180" y2="28" stroke="#B08D57" stroke-width="2"/><circle cx="180" cy="10" r="4" fill="#D4AF37"/></svg>`),
+    },
+    {
+        id: 'is-arabesque-corner',
+        category: 'islamic',
+        name: 'Sudut Arabesque Emas',
+        isCorner: true,
+        defaultW: 32,
+        defaultH: 22,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" fill="none"><path d="M12 148 V12 H148" stroke="#D4AF37" stroke-width="2.5"/><path d="M24 136 V24 H136" stroke="#D4AF37" stroke-width="1.2"/><path d="M24 64 C48 64, 64 48, 64 24" stroke="#D4AF37" stroke-width="1.8" fill="#D4AF37" fill-opacity="0.12"/><circle cx="38" cy="38" r="8" stroke="#D4AF37" stroke-width="1.5" fill="#D4AF37" fill-opacity="0.28"/></svg>`),
+    },
 
-    // === PHOTO & SECTION FRAMES ===
+    // === ADAT & NUSANTARA (5) ===
+    {
+        id: 'jv-gunungan-gold',
+        category: 'javanese',
+        name: 'Gunungan Wayang Emas',
+        defaultW: 38,
+        defaultH: 40,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 260" fill="none"><path d="M100 12 C138 72, 174 134, 178 214 L100 244 L22 214 C26 134, 62 72, 100 12 Z" fill="#B08D57" fill-opacity="0.18" stroke="#B08D57" stroke-width="2.5"/><path d="M100 32 C128 82, 156 136, 160 202 L100 226 L40 202 C44 136, 72 82, 100 32 Z" stroke="#D4AF37" stroke-width="1.3" stroke-dasharray="4 3"/><path d="M100 48 V218 M68 186 C80 160, 120 160, 132 186 M64 146 C80 124, 120 124, 136 146 M78 106 C90 92, 110 92, 122 106" stroke="#B08D57" stroke-width="1.6"/><circle cx="100" cy="140" r="10" fill="#D4AF37" fill-opacity="0.4" stroke="#B08D57" stroke-width="1.5"/></svg>`),
+    },
+    {
+        id: 'jv-kawung-ornament',
+        category: 'javanese',
+        name: 'Ornamen Batik Kawung',
+        defaultW: 34,
+        defaultH: 22,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" fill="none"><ellipse cx="90" cy="48" rx="18" ry="32" fill="#B08D57" fill-opacity="0.22" stroke="#B08D57" stroke-width="1.6"/><ellipse cx="90" cy="132" rx="18" ry="32" fill="#B08D57" fill-opacity="0.22" stroke="#B08D57" stroke-width="1.6"/><ellipse cx="48" cy="90" rx="32" ry="18" fill="#B08D57" fill-opacity="0.22" stroke="#B08D57" stroke-width="1.6"/><ellipse cx="132" cy="90" rx="32" ry="18" fill="#B08D57" fill-opacity="0.22" stroke="#B08D57" stroke-width="1.6"/><circle cx="90" cy="90" r="12" fill="#B08D57"/></svg>`),
+    },
+    {
+        id: 'jv-ukiran-corner',
+        category: 'javanese',
+        name: 'Ukiran Sudut Keraton',
+        isCorner: true,
+        defaultW: 36,
+        defaultH: 24,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" fill="none"><path d="M12 168 V24 C12 16, 16 12, 24 12 H168" stroke="#9E7B46" stroke-width="2.4"/><path d="M24 140 C24 88, 60 44, 140 24" stroke="#B08D57" stroke-width="1.8"/><path d="M24 96 C46 96, 62 76, 62 52 C62 36, 48 24, 34 24" stroke="#B08D57" stroke-width="1.8" fill="#D4AF37" fill-opacity="0.16"/><circle cx="42" cy="42" r="7" fill="#B08D57"/></svg>`),
+    },
+    {
+        id: 'jv-minang-roof',
+        category: 'javanese',
+        name: 'Mahkota Rumah Gadang',
+        defaultW: 72,
+        defaultH: 20,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 110" fill="none"><path d="M20 30 Q90 92 180 34 Q270 92 340 30 L316 94 H44 Z" fill="#B08D57" fill-opacity="0.2" stroke="#B08D57" stroke-width="2"/><path d="M76 58 Q130 88 180 54 Q230 88 284 58" stroke="#D4AF37" stroke-width="1.5"/></svg>`),
+    },
+    {
+        id: 'jv-songket-border',
+        category: 'javanese',
+        name: 'Border Pucuk Rebung',
+        defaultW: 88,
+        defaultH: 12,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 56" fill="none"><path d="M10 46 L35 12 L60 46 L85 12 L110 46 L135 12 L160 46 L185 12 L210 46 L235 12 L260 46 L285 12 L310 46 L335 12 L350 46" stroke="#B08D57" stroke-width="2" fill="#D4AF37" fill-opacity="0.16"/><line x1="10" y1="48" x2="350" y2="48" stroke="#9E7B46" stroke-width="2"/></svg>`),
+    },
+
+    // === PHOTO & SECTION FRAMES (8) ===
     {
         id: 'fr-arch-double',
         category: 'frame',
@@ -121,8 +266,48 @@ export const STUDIO_BUILTIN_ASSETS = [
         defaultH: 46,
         src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" fill="none"><circle cx="110" cy="110" r="88" stroke="#9E7B46" stroke-width="1.6"/><circle cx="110" cy="110" r="81" stroke="#9E7B46" stroke-width="0.9" stroke-dasharray="3 5"/><ellipse cx="110" cy="22" rx="14" ry="6" fill="#9EB9A2" fill-opacity="0.85"/><ellipse cx="172" cy="48" rx="14" ry="6" transform="rotate(45 172 48)" fill="#9EB9A2" fill-opacity="0.85"/><ellipse cx="198" cy="110" rx="6" ry="14" fill="#9EB9A2" fill-opacity="0.85"/><ellipse cx="48" cy="48" rx="14" ry="6" transform="rotate(-45 48 48)" fill="#9EB9A2" fill-opacity="0.85"/><ellipse cx="22" cy="110" rx="6" ry="14" fill="#9EB9A2" fill-opacity="0.85"/><circle cx="110" cy="198" r="8" fill="#F3CBD3"/><circle cx="110" cy="198" r="3.5" fill="#B55264"/></svg>`),
     },
+    {
+        id: 'fr-oval-gold',
+        category: 'frame',
+        name: 'Bingkai Oval Emas',
+        defaultW: 60,
+        defaultH: 52,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 280" fill="none"><ellipse cx="110" cy="140" rx="92" ry="124" stroke="#D4AF37" stroke-width="2.6"/><ellipse cx="110" cy="140" rx="82" ry="114" stroke="#D4AF37" stroke-width="1"/><circle cx="110" cy="16" r="6" fill="#D4AF37"/><circle cx="110" cy="264" r="6" fill="#D4AF37"/></svg>`),
+    },
+    {
+        id: 'fr-hexagon-modern',
+        category: 'frame',
+        name: 'Bingkai Hexagon Modern',
+        defaultW: 58,
+        defaultH: 48,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" fill="none"><polygon points="110,14 196,62 196,158 110,206 24,158 24,62" stroke="#D4AF37" stroke-width="2.4"/><polygon points="110,26 186,68 186,152 110,194 34,152 34,68" stroke="#D4AF37" stroke-width="1"/></svg>`),
+    },
+    {
+        id: 'fr-islamic-gate',
+        category: 'frame',
+        name: 'Bingkai Pintu Kubah Runcing',
+        defaultW: 78,
+        defaultH: 72,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 340" fill="none"><path d="M18 326 V132 C18 82, 78 44, 130 16 C182 44, 242 82, 242 132 V326 Z" stroke="#B08D57" stroke-width="2.6"/><path d="M30 314 V136 C30 92, 84 58, 130 32 C176 58, 230 92, 230 136 V314 Z" stroke="#D4AF37" stroke-width="1.2"/></svg>`),
+    },
+    {
+        id: 'fr-polaroid',
+        category: 'frame',
+        name: 'Bingkai Polaroid Retro',
+        defaultW: 62,
+        defaultH: 54,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 290" fill="none"><rect x="10" y="10" width="220" height="270" rx="8" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="2"/><rect x="24" y="24" width="192" height="192" fill="none" stroke="#D1D5DB" stroke-width="1.5" stroke-dasharray="4 4"/></svg>`),
+    },
+    {
+        id: 'fr-minimal-double',
+        category: 'frame',
+        name: 'Bingkai Minimalis Ganda',
+        defaultW: 90,
+        defaultH: 88,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 420" fill="none"><rect x="12" y="12" width="276" height="396" rx="20" stroke="#9E7B46" stroke-width="1.8"/><rect x="22" y="22" width="256" height="376" rx="14" stroke="#9E7B46" stroke-width="0.9" stroke-opacity="0.7"/></svg>`),
+    },
 
-    // === DIVIDERS, STICKERS & SEALS ===
+    // === DIVIDERS, STICKERS & SEALS (10) ===
     {
         id: 'dv-diamond',
         category: 'divider',
@@ -163,8 +348,48 @@ export const STUDIO_BUILTIN_ASSETS = [
         defaultH: 14,
         src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 72" fill="none"><path d="M18 22 H60 V54 H18 L34 38 Z" fill="#9E7B46" fill-opacity="0.85"/><path d="M302 22 H260 V54 H302 L286 38 Z" fill="#9E7B46" fill-opacity="0.85"/><rect x="52" y="14" width="216" height="38" rx="6" fill="#D4AF37" stroke="#9E7B46" stroke-width="1.5"/></svg>`),
     },
+    {
+        id: 'dv-crown-royal',
+        category: 'divider',
+        name: 'Mahkota Royal Emas',
+        defaultW: 26,
+        defaultH: 14,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 90" fill="none"><path d="M22 68 L14 28 L46 46 L70 16 L94 46 L126 28 L118 68 Z" fill="#D4AF37" fill-opacity="0.85" stroke="#9E7B46" stroke-width="2"/><rect x="22" y="72" width="96" height="8" rx="4" fill="#9E7B46"/><circle cx="70" cy="14" r="4" fill="#FDE68A"/></svg>`),
+    },
+    {
+        id: 'dv-sparkles',
+        category: 'divider',
+        name: 'Kilau Bintang Emas',
+        defaultW: 34,
+        defaultH: 20,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 120" fill="none"><path d="M60 20 Q62 52 92 54 Q62 56 60 88 Q58 56 28 54 Q58 52 60 20 Z" fill="#D4AF37"/><path d="M128 16 Q129 34 146 35 Q129 36 128 54 Q127 36 110 35 Q127 34 128 16 Z" fill="#FDE68A"/><path d="M116 68 Q117 82 130 83 Q117 84 116 98 Q115 84 102 83 Q115 82 116 68 Z" fill="#D4AF37" fill-opacity="0.8"/></svg>`),
+    },
+    {
+        id: 'dv-save-the-date',
+        category: 'divider',
+        name: 'Stiker Save The Date',
+        defaultW: 54,
+        defaultH: 12,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 64" fill="none"><rect x="10" y="10" width="260" height="44" rx="22" fill="#B08D57" fill-opacity="0.14" stroke="#B08D57" stroke-width="1.6"/><text x="140" y="38" text-anchor="middle" font-family="serif" font-size="18" fill="#8C6D3F" font-weight="bold" letter-spacing="4">SAVE THE DATE</text></svg>`),
+    },
+    {
+        id: 'dv-doves',
+        category: 'divider',
+        name: 'Sepasang Merpati',
+        defaultW: 38,
+        defaultH: 18,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100" fill="none"><path d="M40 64 C52 38, 76 34, 92 48 C78 58, 62 66, 40 64 Z" fill="#E6D5B8" stroke="#B08D57" stroke-width="1.4"/><path d="M160 64 C148 38, 124 34, 108 48 C122 58, 138 66, 160 64 Z" fill="#E6D5B8" stroke="#B08D57" stroke-width="1.4"/><path d="M100 32 C103 26, 110 28, 110 34 C110 40, 100 46, 100 46 C100 46, 90 40, 90 34 C90 28, 97 26, 100 32 Z" fill="#D4AF37"/></svg>`),
+    },
+    {
+        id: 'dv-wedding-badge',
+        category: 'divider',
+        name: 'Badge The Wedding Of',
+        defaultW: 56,
+        defaultH: 12,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 60" fill="none"><line x1="12" y1="30" x2="64" y2="30" stroke="#B08D57" stroke-width="1.4"/><line x1="236" y1="30" x2="288" y2="30" stroke="#B08D57" stroke-width="1.4"/><text x="150" y="36" text-anchor="middle" font-family="serif" font-size="16" fill="#9E7B46" font-weight="bold" letter-spacing="3">THE WEDDING OF</text></svg>`),
+    },
 
-    // === BACKGROUND PATTERNS & TEXTURES ===
+    // === BACKGROUND PATTERNS & TEXTURES (10) ===
     {
         id: 'bg-arabesque-gold',
         category: 'background',
@@ -204,5 +429,45 @@ export const STUDIO_BUILTIN_ASSETS = [
         defaultW: 100,
         defaultH: 100,
         src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" fill="none"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#F2F7F3"/><stop offset="100%" stop-color="#E4EEE6"/></linearGradient></defs><rect width="400" height="600" fill="url(#sg)"/><circle cx="330" cy="100" r="110" fill="#A3C1AD" fill-opacity="0.2"/><circle cx="70" cy="500" r="130" fill="#C9D9C2" fill-opacity="0.28"/></svg>`),
+    },
+    {
+        id: 'bg-linen-cream',
+        category: 'background',
+        name: 'Tekstur Linen Krem',
+        defaultW: 100,
+        defaultH: 100,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80" fill="none"><rect width="80" height="80" fill="#F8F3EA"/><path d="M0 20 H80 M0 40 H80 M0 60 H80 M20 0 V80 M40 0 V80 M60 0 V80" stroke="#D6C7B2" stroke-opacity="0.24" stroke-width="0.8"/></svg>`),
+    },
+    {
+        id: 'bg-white-marble',
+        category: 'background',
+        name: 'Marmer Putih & Emas',
+        defaultW: 100,
+        defaultH: 100,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" fill="none"><rect width="400" height="600" fill="#FCFCFA"/><path d="M-20 120 C90 160, 170 90, 290 150 C340 175, 380 160, 420 190" stroke="#D4AF37" stroke-opacity="0.25" stroke-width="2"/><path d="M-10 380 C110 320, 200 410, 320 350 C360 330, 390 340, 420 320" stroke="#CBD5E1" stroke-opacity="0.45" stroke-width="3"/><path d="M40 520 C140 480, 240 540, 380 470" stroke="#D4AF37" stroke-opacity="0.22" stroke-width="1.6"/></svg>`),
+    },
+    {
+        id: 'bg-navy-starlight',
+        category: 'background',
+        name: 'Langit Malam Navy',
+        defaultW: 100,
+        defaultH: 100,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" fill="none"><defs><linearGradient id="nv" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0B192C"/><stop offset="100%" stop-color="#1A2F4B"/></linearGradient></defs><rect width="400" height="600" fill="url(#nv)"/><circle cx="65" cy="90" r="2" fill="#FDE68A"/><circle cx="180" cy="60" r="1.5" fill="#FFFFFF"/><circle cx="310" cy="120" r="2.2" fill="#FDE68A"/><circle cx="110" cy="240" r="1.4" fill="#FFFFFF"/><circle cx="290" cy="310" r="1.8" fill="#FDE68A"/><circle cx="80" cy="460" r="2" fill="#FDE68A"/><circle cx="330" cy="520" r="1.6" fill="#FFFFFF"/></svg>`),
+    },
+    {
+        id: 'bg-terracotta-warm',
+        category: 'background',
+        name: 'Terracotta Sunset Warm',
+        defaultW: 100,
+        defaultH: 100,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" fill="none"><defs><linearGradient id="tc" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FBF2EA"/><stop offset="60%" stop-color="#F5DFCE"/><stop offset="100%" stop-color="#EED1BD"/></linearGradient></defs><rect width="400" height="600" fill="url(#tc)"/><circle cx="330" cy="120" r="130" fill="#C97B59" fill-opacity="0.14"/><circle cx="70" cy="490" r="150" fill="#B86B4B" fill-opacity="0.12"/></svg>`),
+    },
+    {
+        id: 'bg-batik-parang-soft',
+        category: 'background',
+        name: 'Batik Parang Halus Krem',
+        defaultW: 100,
+        defaultH: 100,
+        src: svgUri(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" fill="none"><rect width="120" height="120" fill="#FAF4E8"/><path d="M-20 40 Q30 10 60 40 T140 40 M-20 100 Q30 70 60 100 T140 100" stroke="#9E7B46" stroke-opacity="0.2" stroke-width="2"/><circle cx="30" cy="68" r="4" fill="#B08D57" fill-opacity="0.22"/><circle cx="90" cy="68" r="4" fill="#B08D57" fill-opacity="0.22"/></svg>`),
     },
 ];

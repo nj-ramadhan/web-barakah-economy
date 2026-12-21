@@ -394,3 +394,79 @@ class DigitalInvitationApiTest(TestCase):
         self.assertEqual(len(res_a_invs.data), 0)
         res_a_detail = self.client.get(f"/api/invitations/items/{res_b_inv.data['id']}/")
         self.assertEqual(res_a_detail.status_code, 404)
+
+    def test_rsvp_wishes_and_excel_csv_export(self):
+        import io
+        import zipfile
+        from .presets import ensure_starter_templates
+
+        ensure_starter_templates()
+        tpl = InvitationTemplate.objects.first()
+        inv = DigitalInvitation.objects.create(
+            template=tpl,
+            title='Pernikahan Fulan & Fulanah',
+            client_name='Fulan',
+            client_phone='628123456789',
+            status='published',
+            created_by=self.admin,
+        )
+
+        # Public guests submit attendance + wishes + optional relation
+        self.client.force_authenticate(user=None)
+        res1 = self.client.post(
+            f'/api/invitations/public/{inv.unique_code}/{inv.slug}/rsvp/',
+            {
+                'guest_name': 'Bapak Ahmad & Ibu',
+                'guest_relation': 'Keluarga Besar',
+                'attendance': 'hadir',
+                'guest_count': 3,
+                'message': 'Barakallahu lakuma, semoga sakinah mawaddah warahmah.',
+            },
+            format='json',
+        )
+        self.assertEqual(res1.status_code, 201)
+        self.assertEqual(res1.data['guest_relation'], 'Keluarga Besar')
+
+        res2 = self.client.post(
+            f'/api/invitations/public/{inv.unique_code}/{inv.slug}/rsvp/',
+            {
+                'guest_name': 'Rina Sahabat',
+                'guest_relation': 'Teman Kuliah',
+                'attendance': 'tidak_hadir',
+                'guest_count': 1,
+                'message': 'Maaf belum bisa hadir, doa terbaik selalu!',
+            },
+            format='json',
+        )
+        self.assertEqual(res2.status_code, 201)
+
+        # Public detail includes rsvp_summary
+        res_pub = self.client.get(f'/api/invitations/public/{inv.unique_code}/{inv.slug}/')
+        self.assertEqual(res_pub.status_code, 200)
+        self.assertEqual(res_pub.data['rsvp_summary']['total'], 2)
+        self.assertEqual(res_pub.data['rsvp_summary']['hadir_count'], 1)
+        self.assertEqual(res_pub.data['rsvp_summary']['hadir_guests'], 3)
+        self.assertEqual(res_pub.data['rsvp_summary']['tidak_hadir_count'], 1)
+
+        # Client self-service Excel (.xlsx) export
+        res_pub_xlsx = self.client.get(
+            f'/api/invitations/public/{inv.unique_code}/{inv.slug}/rsvp/export/?export_format=xlsx'
+        )
+        self.assertEqual(res_pub_xlsx.status_code, 200)
+        self.assertIn('spreadsheetml.sheet', res_pub_xlsx['Content-Type'])
+        with zipfile.ZipFile(io.BytesIO(res_pub_xlsx.content), 'r') as zf:
+            names = zf.namelist()
+            self.assertIn('xl/worksheets/sheet1.xml', names)
+            self.assertIn('xl/worksheets/sheet2.xml', names)
+            sheet1_xml = zf.read('xl/worksheets/sheet1.xml').decode('utf-8')
+            self.assertIn('Bapak Ahmad &amp; Ibu', sheet1_xml)
+            self.assertIn('Keluarga Besar', sheet1_xml)
+            self.assertIn('Barakallahu lakuma', sheet1_xml)
+
+        # Admin Excel & CSV export with attendance filter
+        self.client.force_authenticate(user=self.admin)
+        res_adm_csv = self.client.get(f'/api/invitations/items/{inv.id}/export-rsvp/?export_format=csv&attendance=hadir')
+        self.assertEqual(res_adm_csv.status_code, 200)
+        csv_body = res_adm_csv.content.decode('utf-8-sig')
+        self.assertIn('Bapak Ahmad & Ibu', csv_body)
+        self.assertNotIn('Rina Sahabat', csv_body)

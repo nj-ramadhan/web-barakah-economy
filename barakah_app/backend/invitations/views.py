@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.files.storage import default_storage
 from django.core.validators import validate_email as django_validate_email
 from django.db.models import F, Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.text import slugify
@@ -28,6 +29,7 @@ from .models import (
     normalize_wa_number,
     parse_package_price_amount,
 )
+from .excel_export import build_rsvp_xlsx_bytes, build_rsvp_csv_text
 from .presets import ensure_starter_templates
 from .serializers import (
     InvitationAssetSerializer,
@@ -296,6 +298,30 @@ class DigitalInvitationViewSet(viewsets.ModelViewSet):
         rsvp.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+    @action(detail=True, methods=['get'], url_path='export-rsvp')
+    def export_rsvp(self, request, pk=None):
+        inv = self.get_object()
+        qs = inv.rsvps.all()
+        attendance_filter = (request.query_params.get('attendance') or '').strip()
+        if attendance_filter in ('hadir', 'tidak_hadir', 'ragu'):
+            qs = qs.filter(attendance=attendance_filter)
+
+        fmt = (request.query_params.get('export_format') or request.query_params.get('file_format') or request.query_params.get('format') or 'xlsx').strip().lower()
+        safe_slug = slugify(inv.slug or inv.unique_code or 'undangan') or 'undangan'
+        if fmt == 'csv':
+            csv_text = build_rsvp_csv_text(inv, qs, include_visibility=True)
+            resp = HttpResponse(csv_text.encode('utf-8'), content_type='text/csv; charset=utf-8')
+            resp['Content-Disposition'] = f'attachment; filename="rsvp_ucapan_{safe_slug}_{inv.unique_code}.csv"'
+            return resp
+
+        xlsx_bytes = build_rsvp_xlsx_bytes(inv, qs, include_visibility=True)
+        resp = HttpResponse(
+            xlsx_bytes,
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        resp['Content-Disposition'] = f'attachment; filename="rsvp_ucapan_{safe_slug}_{inv.unique_code}.xlsx"'
+        return resp
+
 
 class PublicInvitationDetailView(APIView):
     """Public endpoint: GET /api/invitations/public/<unique_code>/<slug>/"""
@@ -348,7 +374,7 @@ class PublicInvitationRsvpView(APIView):
             slug__iexact=clean_slug,
             status='published',
         )
-        qs = inv.rsvps.filter(is_visible=True)[:100]
+        qs = inv.rsvps.filter(is_visible=True)[:500]
         return Response(InvitationRsvpSerializer(qs, many=True).data)
 
     def post(self, request, unique_code, slug):
@@ -364,6 +390,39 @@ class PublicInvitationRsvpView(APIView):
             rsvp = serializer.save(invitation=inv, is_visible=True)
             return Response(InvitationRsvpSerializer(rsvp).data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class PublicInvitationRsvpExportView(APIView):
+    """Self-service client RSVP & Wishes Excel (.xlsx) / CSV download endpoint."""
+    permission_classes = [AllowAny]
+
+    def get(self, request, unique_code, slug):
+        clean_slug = str(slug or '').split('&', 1)[0].strip()
+        inv = get_object_or_404(
+            DigitalInvitation,
+            unique_code__iexact=unique_code.strip(),
+            slug__iexact=clean_slug,
+        )
+        qs = inv.rsvps.filter(is_visible=True)
+        attendance_filter = (request.query_params.get('attendance') or '').strip()
+        if attendance_filter in ('hadir', 'tidak_hadir', 'ragu'):
+            qs = qs.filter(attendance=attendance_filter)
+
+        fmt = (request.query_params.get('export_format') or request.query_params.get('file_format') or request.query_params.get('format') or 'xlsx').strip().lower()
+        safe_slug = slugify(inv.slug or inv.unique_code or 'undangan') or 'undangan'
+        if fmt == 'csv':
+            csv_text = build_rsvp_csv_text(inv, qs, include_visibility=False)
+            resp = HttpResponse(csv_text.encode('utf-8'), content_type='text/csv; charset=utf-8')
+            resp['Content-Disposition'] = f'attachment; filename="tamu_ucapan_{safe_slug}_{inv.unique_code}.csv"'
+            return resp
+
+        xlsx_bytes = build_rsvp_xlsx_bytes(inv, qs, include_visibility=False)
+        resp = HttpResponse(
+            xlsx_bytes,
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        resp['Content-Disposition'] = f'attachment; filename="tamu_ucapan_{safe_slug}_{inv.unique_code}.xlsx"'
+        return resp
 
 
 class InvitationLandingSettingView(APIView):

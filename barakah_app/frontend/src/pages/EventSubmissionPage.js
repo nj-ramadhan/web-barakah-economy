@@ -10,6 +10,7 @@ import CKEditorComponent from '../components/common/CKEditor';
 import { getCampaigns } from '../services/campaigns';
 import CurrencyInput from '../components/common/CurrencyInput';
 import { parseCurrency } from '../utils/formatters';
+import { getMediaUrl } from '../utils/mediaUtils';
 
 const EventSubmissionPage = () => {
     const navigate = useNavigate();
@@ -285,6 +286,7 @@ const EventSubmissionPage = () => {
 
     const handleFileSelect = (e, type) => {
         const file = e.target.files[0];
+        e.target.value = '';
         if (file) {
             if (!validateFileSize(file)) return;
             // Store original file immediately
@@ -302,7 +304,7 @@ const EventSubmissionPage = () => {
         // croppedImageBlob is already a Blob from canvasUtils.js
         if (!croppedImageBlob) return;
 
-        const file = new File([croppedImageBlob], `${cropper.type}.jpg`, { type: 'image/jpeg' });
+        const file = new File([croppedImageBlob], `${cropper.type}_${Date.now()}.jpg`, { type: 'image/jpeg' });
 
         setFiles(prev => ({ ...prev, [cropper.type]: file }));
         setCropper({ active: false, image: null, type: null });
@@ -1701,9 +1703,10 @@ const EventSubmissionPage = () => {
                                         >
                                             {files.thumbnail || formData.thumbnail ? (
                                                 <img
-                                                    src={files.thumbnail instanceof File ? URL.createObjectURL(files.thumbnail) : formData.thumbnail}
+                                                    src={files.thumbnail instanceof File ? URL.createObjectURL(files.thumbnail) : getMediaUrl(formData.thumbnail)}
                                                     className="w-full h-full object-cover"
                                                     alt="Thumbnail Preview"
+                                                    onError={(e) => { e.target.onerror = null; e.target.src = '/images/event-header-default.jpg'; }}
                                                 />
                                             ) : (
                                                 <div className="flex flex-col items-center justify-center h-full text-gray-400 gap-2">
@@ -1729,10 +1732,10 @@ const EventSubmissionPage = () => {
                                         {existingGalleryImages.map((img) => (
                                             <div key={img.id} className="relative aspect-video rounded-xl overflow-hidden border border-gray-100 shadow-sm group">
                                                 <img
-                                                    src={img.image}
+                                                    src={getMediaUrl(img.image)}
                                                     className="w-full h-full object-cover cursor-pointer"
                                                     alt="Gallery"
-                                                    onClick={() => openPreview(img.image)}
+                                                    onClick={() => openPreview(getMediaUrl(img.image))}
                                                 />
                                                 <button
                                                     type="button"
@@ -2243,10 +2246,10 @@ const EventSubmissionPage = () => {
                                             {existingDocImages.map((img) => (
                                                 <div key={img.id} className="relative aspect-[4/5] rounded-xl overflow-hidden border border-gray-100 shadow-sm group">
                                                     <img
-                                                        src={img.image}
+                                                        src={getMediaUrl(img.image)}
                                                         className="w-full h-full object-cover cursor-pointer"
                                                         alt="Doc"
-                                                        onClick={() => openPreview(img.image)}
+                                                        onClick={() => openPreview(getMediaUrl(img.image))}
                                                     />
                                                     <button
                                                         type="button"

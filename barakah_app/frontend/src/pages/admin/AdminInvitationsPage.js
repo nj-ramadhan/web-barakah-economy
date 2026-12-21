@@ -16,6 +16,7 @@ import {
     getInvitationRsvps,
     toggleInvitationRsvpVisibility,
     deleteInvitationRsvp,
+    exportInvitationRsvp,
     getInvitationLandingSettings,
     updateInvitationLandingSettings,
     getInvitationReferrers,
@@ -82,6 +83,8 @@ const AdminInvitationsPage = () => {
     // RSVP modal
     const [rsvpModalInv, setRsvpModalInv] = useState(null);
     const [rsvps, setRsvps] = useState([]);
+    const [rsvpFilterModal, setRsvpFilterModal] = useState('all');
+    const [exportingRsvp, setExportingRsvp] = useState('');
     const [loadingRsvps, setLoadingRsvps] = useState(false);
     const [forbidden, setForbidden] = useState(false);
 
@@ -279,6 +282,32 @@ const AdminInvitationsPage = () => {
             loadAll();
         } catch {
             alert('Gagal menghapus ucapan.');
+        }
+    };
+
+    const handleDownloadRsvpExport = async (inv, exportFormat = 'xlsx', attendance = 'all') => {
+        if (!inv) return;
+        setExportingRsvp(exportFormat);
+        try {
+            const res = await exportInvitationRsvp(inv.id, exportFormat, attendance);
+            const blob = new Blob([res.data], {
+                type:
+                    exportFormat === 'csv'
+                        ? 'text/csv;charset=utf-8;'
+                        : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `rsvp_ucapan_${inv.slug || inv.unique_code}_${inv.unique_code}.${exportFormat}`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.URL.revokeObjectURL(url);
+        } catch {
+            alert(`Gagal mengunduh file ${exportFormat.toUpperCase()}.`);
+        } finally {
+            setExportingRsvp('');
         }
     };
 
@@ -1694,32 +1723,125 @@ const AdminInvitationsPage = () => {
                 </div>
             )}
 
-            {/* RSVP INSPECTOR MODAL */}
-            {rsvpModalInv && (
+            {/* RSVP INSPECTOR & EXCEL EXPORT MODAL */}
+            {rsvpModalInv && (() => {
+                const hadirRows = rsvps.filter((r) => r.attendance === 'hadir');
+                const hadirGuests = hadirRows.reduce((s, r) => s + (Number(r.guest_count) || 1), 0);
+                const tidakRows = rsvps.filter((r) => r.attendance === 'tidak_hadir');
+                const raguRows = rsvps.filter((r) => r.attendance === 'ragu');
+                const shownRsvps = rsvpFilterModal === 'all' ? rsvps : rsvps.filter((r) => r.attendance === rsvpFilterModal);
+                const clientPortalRsvpUrl = `${window.location.origin}/kirim-undangan/${rsvpModalInv.unique_code}/${rsvpModalInv.slug}?tab=rsvp`;
+                const waRecapMsg =
+                    `Assalamu'alaikum ${rsvpModalInv.client_name || 'Kak'}, berikut rekap sementara Kehadiran & Ucapan Doa untuk *${rsvpModalInv.title}*:\n\n` +
+                    `- Total Konfirmasi: ${rsvps.length} tamu\n` +
+                    `- Akan Hadir: ${hadirRows.length} responden (${hadirGuests} orang)\n` +
+                    `- Masih Ragu: ${raguRows.length}\n` +
+                    `- Tidak Hadir: ${tidakRows.length}\n\n` +
+                    `Data lengkap & unduh file Excel (.xlsx) / CSV bisa langsung diakses di Portal Klien:\n${clientPortalRsvpUrl}`;
+                const clientWaDigits = String(rsvpModalInv.client_phone || '').replace(/\D+/g, '').replace(/^0/, '62');
+                return (
                 <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-xl max-h-[85vh] flex flex-col">
-                        <div className="flex items-center justify-between">
+                    <div className="bg-white rounded-2xl max-w-2xl w-full p-5 space-y-4 shadow-xl max-h-[88vh] flex flex-col">
+                        <div className="flex items-start justify-between gap-2">
                             <div>
-                                <h3 className="font-bold text-base">Daftar RSVP &amp; Ucapan Tamu</h3>
+                                <h3 className="font-bold text-base">Daftar Kehadiran (RSVP) &amp; Ucapan Doa</h3>
                                 <p className="text-xs text-slate-500">{rsvpModalInv.title} ({rsvpModalInv.unique_code})</p>
                             </div>
                             <button type="button" onClick={() => setRsvpModalInv(null)} className="text-slate-400">
                                 <span className="material-icons">close</span>
                             </button>
                         </div>
+
+                        {/* Summary Strip */}
+                        <div className="grid grid-cols-4 gap-2 text-center text-xs">
+                            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                                <div className="text-lg font-extrabold text-slate-900">{rsvps.length}</div>
+                                <div className="text-[10px] text-slate-500 font-bold">Total</div>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                                <div className="text-lg font-extrabold text-emerald-800">{hadirRows.length}</div>
+                                <div className="text-[10px] text-emerald-700 font-bold">Hadir ({hadirGuests} org)</div>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200">
+                                <div className="text-lg font-extrabold text-amber-800">{raguRows.length}</div>
+                                <div className="text-[10px] text-amber-700 font-bold">Masih Ragu</div>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200">
+                                <div className="text-lg font-extrabold text-rose-700">{tidakRows.length}</div>
+                                <div className="text-[10px] text-rose-700 font-bold">Tidak Hadir</div>
+                            </div>
+                        </div>
+
+                        {/* Export & Filter Toolbar */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div className="flex flex-wrap gap-1.5 font-bold">
+                                <button
+                                    type="button"
+                                    disabled={exportingRsvp === 'xlsx'}
+                                    onClick={() => handleDownloadRsvpExport(rsvpModalInv, 'xlsx', rsvpFilterModal)}
+                                    className="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white inline-flex items-center gap-1 disabled:opacity-60"
+                                >
+                                    <span className="material-icons text-sm">table_view</span>
+                                    <span>{exportingRsvp === 'xlsx' ? 'Menyiapkan...' : 'Download Excel (.xlsx)'}</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={exportingRsvp === 'csv'}
+                                    onClick={() => handleDownloadRsvpExport(rsvpModalInv, 'csv', rsvpFilterModal)}
+                                    className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white inline-flex items-center gap-1 disabled:opacity-60"
+                                >
+                                    <span className="material-icons text-sm">download</span>
+                                    <span>CSV</span>
+                                </button>
+                                <a
+                                    href={`https://wa.me/${clientWaDigits}?text=${encodeURIComponent(waRecapMsg)}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-3 py-1.5 rounded-xl bg-green-600 hover:bg-green-700 text-white inline-flex items-center gap-1 no-underline"
+                                >
+                                    <span className="material-icons text-sm">chat</span>
+                                    <span>Kirim Rekap ke WA Klien</span>
+                                </a>
+                            </div>
+
+                            <select
+                                value={rsvpFilterModal}
+                                onChange={(e) => setRsvpFilterModal(e.target.value)}
+                                className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold"
+                            >
+                                <option value="all">Semua Status ({rsvps.length})</option>
+                                <option value="hadir">Akan Hadir ({hadirRows.length})</option>
+                                <option value="ragu">Masih Ragu ({raguRows.length})</option>
+                                <option value="tidak_hadir">Tidak Hadir ({tidakRows.length})</option>
+                            </select>
+                        </div>
+
                         <div className="flex-1 overflow-y-auto space-y-2.5 text-xs">
                             {loadingRsvps ? (
                                 <p className="text-center py-6 text-slate-500">Memuat RSVP...</p>
-                            ) : rsvps.length === 0 ? (
-                                <p className="text-center py-6 text-slate-500">Belum ada tamu yang mengisi RSVP.</p>
+                            ) : shownRsvps.length === 0 ? (
+                                <p className="text-center py-6 text-slate-500">Belum ada tamu di kategori ini.</p>
                             ) : (
-                                rsvps.map((r) => (
+                                shownRsvps.map((r) => (
                                     <div key={r.id} className={`p-3 rounded-xl border ${r.is_visible ? 'bg-white border-slate-200' : 'bg-slate-100 border-slate-300 opacity-65'}`}>
-                                        <div className="flex items-center justify-between gap-2">
+                                        <div className="flex items-center justify-between gap-2 flex-wrap">
                                             <div>
-                                                <span className="font-bold">{r.guest_name}</span>
-                                                <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800">
-                                                    {r.attendance} ({r.guest_count} org)
+                                                <span className="font-bold text-slate-900">{r.guest_name}</span>
+                                                {r.guest_relation && (
+                                                    <span className="ml-1.5 text-[10px] text-slate-500">• {r.guest_relation}</span>
+                                                )}
+                                                <span className={`ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                                    r.attendance === 'hadir'
+                                                        ? 'bg-emerald-50 text-emerald-800'
+                                                        : r.attendance === 'tidak_hadir'
+                                                        ? 'bg-rose-50 text-rose-700'
+                                                        : 'bg-amber-50 text-amber-800'
+                                                }`}>
+                                                    {r.attendance === 'hadir'
+                                                        ? `Akan Hadir (${r.guest_count} org)`
+                                                        : r.attendance === 'tidak_hadir'
+                                                        ? 'Tidak Hadir'
+                                                        : `Masih Ragu (${r.guest_count} org)`}
                                                 </span>
                                             </div>
                                             <div className="flex items-center gap-1.5">
@@ -1739,14 +1861,20 @@ const AdminInvitationsPage = () => {
                                                 </button>
                                             </div>
                                         </div>
-                                        {r.message && <p className="mt-1.5 text-slate-700">{r.message}</p>}
+                                        {r.message && <p className="mt-1.5 text-slate-700 whitespace-pre-line">{r.message}</p>}
+                                        {r.created_at && (
+                                            <p className="mt-1 text-[10px] text-slate-400">
+                                                {new Date(r.created_at).toLocaleString('id-ID')}
+                                            </p>
+                                        )}
                                     </div>
                                 ))
                             )}
                         </div>
                     </div>
                 </div>
-            )}
+                );
+            })()}
 
             {/* ASSIGN PIC / SEND CLAIM RIGHTS MODAL (FULL ADMIN ONLY) */}
             {assigningOrder && (

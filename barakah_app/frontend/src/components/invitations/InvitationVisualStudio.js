@@ -4,9 +4,12 @@ import {
     DEFAULT_CLIENT_DATA,
     DYNAMIC_TOKENS,
     GOOGLE_FONT_OPTIONS,
+    LAYER_ANIMATION_OPTIONS,
+    LAYER_FILTER_OPTIONS,
     PHOTO_SHAPE_OPTIONS,
     PHOTO_SLOT_OPTIONS,
     SECTION_LIBRARY,
+    THEME_PALETTE_PRESETS,
     createDefaultLayer,
     createEmptySection,
 } from './invitationDefaults';
@@ -70,6 +73,7 @@ const InvitationVisualStudio = ({
     const [assets, setAssets] = useState([]);
     const [assetCategory, setAssetCategory] = useState('all');
     const [builtinCat, setBuiltinCat] = useState('all');
+    const [builtinSearch, setBuiltinSearch] = useState('');
     const [uploadingAsset, setUploadingAsset] = useState(false);
 
     useEffect(() => {
@@ -253,7 +257,7 @@ const InvitationVisualStudio = ({
         }));
     };
 
-    const deleteLayer = (secId, layerId) => {
+    const deleteLayer = useCallback((secId, layerId) => {
         commitDesign((prev) => ({
             ...prev,
             sections: prev.sections.map((s) =>
@@ -262,7 +266,119 @@ const InvitationVisualStudio = ({
         }));
         setSelectedLayerId(null);
         setInspectorMode('section');
+    }, [commitDesign]);
+
+    const duplicateLayer = useCallback((secId, layer) => {
+        if (!secId || !layer) return;
+        const clone = {
+            ...JSON.parse(JSON.stringify(layer)),
+            id: `lyr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            name: `${layer.name || 'Layer'} (Salinan)`,
+            x: Math.min(85, Number(((layer.x ?? 10) + 4).toFixed(1))),
+            y: Math.min(85, Number(((layer.y ?? 10) + 4).toFixed(1))),
+            locked: false,
+        };
+        commitDesign((prev) => ({
+            ...prev,
+            sections: prev.sections.map((s) =>
+                s.id === secId ? { ...s, layers: [...(s.layers || []), clone] } : s
+            ),
+        }));
+        setSelectedSectionId(secId);
+        setSelectedLayerId(clone.id);
+        setInspectorMode('layer');
+    }, [commitDesign]);
+
+    const addCornerOrnamentSet = (secId, orn) => {
+        const targetId = secId || activeSection?.id;
+        if (!targetId || !orn) return;
+        const w = orn.defaultW || 34;
+        const h = orn.defaultH || 22;
+        const corners = [
+            { suffix: 'Kiri Atas', x: 1, y: 1, flipX: false, flipY: false },
+            { suffix: 'Kanan Atas', x: Math.max(0, 99 - w), y: 1, flipX: true, flipY: false },
+            { suffix: 'Kiri Bawah', x: 1, y: Math.max(0, 99 - h), flipX: false, flipY: true },
+            { suffix: 'Kanan Bawah', x: Math.max(0, 99 - w), y: Math.max(0, 99 - h), flipX: true, flipY: true },
+        ];
+        const newLayers = corners.map((c, idx) => ({
+            ...createDefaultLayer('image', {
+                name: `${orn.name} (${c.suffix})`,
+                src: orn.src,
+                x: Number(c.x.toFixed(1)),
+                y: Number(c.y.toFixed(1)),
+                w,
+                h,
+            }),
+            id: `lyr-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
+            flipX: c.flipX,
+            flipY: c.flipY,
+            zIndex: 12,
+        }));
+        commitDesign((prev) => ({
+            ...prev,
+            sections: prev.sections.map((s) =>
+                s.id === targetId ? { ...s, layers: [...(s.layers || []), ...newLayers] } : s
+            ),
+        }));
+        setSelectedSectionId(targetId);
+        setSelectedLayerId(newLayers[0].id);
+        setInspectorMode('layer');
     };
+
+    // Keyboard shortcuts: Arrow nudge, Delete, Ctrl+D duplicate, Ctrl+Z / Ctrl+Y
+    useEffect(() => {
+        const onKeyDown = (e) => {
+            const tag = (e.target?.tagName || '').toLowerCase();
+            if (['input', 'textarea', 'select'].includes(tag) || e.target?.isContentEditable) return;
+
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                e.preventDefault();
+                if (e.shiftKey) {
+                    if (redoStack.length > 0) {
+                        const next = redoStack[redoStack.length - 1];
+                        setRedoStack((r) => r.slice(0, -1));
+                        setHistory((h) => [...h, design]);
+                        setDesign(next);
+                    }
+                } else if (history.length > 0) {
+                    const prev = history[history.length - 1];
+                    setHistory((h) => h.slice(0, -1));
+                    setRedoStack((r) => [...r, design]);
+                    setDesign(prev);
+                }
+                return;
+            }
+            if (!activeSection || !activeLayer) return;
+
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+                e.preventDefault();
+                duplicateLayer(activeSection.id, activeLayer);
+                return;
+            }
+            if ((e.key === 'Delete' || e.key === 'Backspace') && !activeLayer.locked) {
+                e.preventDefault();
+                deleteLayer(activeSection.id, activeLayer.id);
+                return;
+            }
+            if (!activeLayer.locked && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+                e.preventDefault();
+                const step = e.shiftKey ? 2 : 0.5;
+                const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+                const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+                handleUpdateLayer(
+                    activeSection.id,
+                    activeLayer.id,
+                    {
+                        x: Number(((activeLayer.x ?? 10) + dx).toFixed(1)),
+                        y: Number(((activeLayer.y ?? 10) + dy).toFixed(1)),
+                    },
+                    false
+                );
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [activeSection, activeLayer, design, history, redoStack, deleteLayer, duplicateLayer, handleUpdateLayer]);
 
     const handleUploadImageForField = async (file, onUrl, folder = 'templates') => {
         if (!file) return;
@@ -402,7 +518,8 @@ const InvitationVisualStudio = ({
                                             { type: 'text', label: 'Teks / Token', icon: 'title' },
                                             { type: 'photo_slot', label: 'Slot Foto Klien', icon: 'portrait' },
                                             { type: 'image', label: 'Ornamen / Img', icon: 'add_photo_alternate' },
-                                            { type: 'shape', label: 'Kotak / Bingkai', icon: 'crop_square' },
+                                            { type: 'shape', label: 'Kotak / Kaca', icon: 'crop_square' },
+                                            { type: 'divider', label: 'Garis Pemisah', icon: 'horizontal_rule' },
                                             { type: 'button', label: 'Tombol Aksi', icon: 'smart_button' },
                                         ].map((item) => (
                                             <div
@@ -430,6 +547,13 @@ const InvitationVisualStudio = ({
                                             Pustaka Aset Studio ({STUDIO_BUILTIN_ASSETS.length})
                                         </p>
                                     </div>
+                                    <input
+                                        type="text"
+                                        value={builtinSearch}
+                                        onChange={(e) => setBuiltinSearch(e.target.value)}
+                                        placeholder="Cari bunga, kaligrafi, wayang, bingkai..."
+                                        className="w-full px-2.5 py-1.5 mb-2 border border-slate-200 rounded-lg text-[11px]"
+                                    />
                                     <div className="flex flex-wrap gap-1 mb-2">
                                         {STUDIO_ASSET_CATEGORIES.map((c) => (
                                             <button
@@ -443,7 +567,12 @@ const InvitationVisualStudio = ({
                                         ))}
                                     </div>
                                     <div className="grid grid-cols-3 gap-2">
-                                        {STUDIO_BUILTIN_ASSETS.filter((a) => builtinCat === 'all' || a.category === builtinCat).map((orn) => (
+                                        {STUDIO_BUILTIN_ASSETS.filter((a) => {
+                                            const matchCat = builtinCat === 'all' || a.category === builtinCat;
+                                            const q = builtinSearch.trim().toLowerCase();
+                                            const matchQ = !q || a.name.toLowerCase().includes(q) || a.category.toLowerCase().includes(q);
+                                            return matchCat && matchQ;
+                                        }).map((orn) => (
                                             <div
                                                 key={orn.id}
                                                 draggable
@@ -465,7 +594,7 @@ const InvitationVisualStudio = ({
                                                 className="group relative aspect-square p-1.5 rounded-xl border border-slate-200 hover:border-emerald-500 bg-slate-50 cursor-grab flex items-center justify-center overflow-hidden"
                                             >
                                                 <img src={orn.src} alt={orn.name} className="w-full h-full object-contain pointer-events-none" />
-                                                <div className="absolute inset-x-0 bottom-0 bg-black/75 text-white p-1 flex flex-col gap-0.5 opacity-0 group-hover:opacity-100 transition text-[9px] text-center">
+                                                <div className="absolute inset-x-0 bottom-0 bg-black/80 text-white p-1 flex flex-col gap-0.5 opacity-0 group-hover:opacity-100 transition text-[9px] text-center">
                                                     {orn.category === 'background' && activeSection ? (
                                                         <button
                                                             type="button"
@@ -475,20 +604,31 @@ const InvitationVisualStudio = ({
                                                             Set BG Blok
                                                         </button>
                                                     ) : (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                addLayerToSection(activeSection?.id, 'image', {
-                                                                    name: orn.name,
-                                                                    src: orn.src,
-                                                                    w: orn.defaultW || 34,
-                                                                    h: orn.defaultH || 20,
-                                                                })
-                                                            }
-                                                            className="font-bold text-emerald-300 hover:underline"
-                                                        >
-                                                            + Tambah
-                                                        </button>
+                                                        <>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    addLayerToSection(activeSection?.id, 'image', {
+                                                                        name: orn.name,
+                                                                        src: orn.src,
+                                                                        w: orn.defaultW || 34,
+                                                                        h: orn.defaultH || 20,
+                                                                    })
+                                                                }
+                                                                className="font-bold text-emerald-300 hover:underline"
+                                                            >
+                                                                + Tambah
+                                                            </button>
+                                                            {orn.isCorner && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => addCornerOrnamentSet(activeSection?.id, orn)}
+                                                                    className="font-bold text-amber-300 hover:underline"
+                                                                >
+                                                                    + 4 Sudut
+                                                                </button>
+                                                            )}
+                                                        </>
                                                     )}
                                                 </div>
                                             </div>
@@ -783,6 +923,71 @@ const InvitationVisualStudio = ({
                                     />
                                 </div>
 
+                                {/* Quick Layer Actions: Duplicate, Lock, Hide, Bring Front / Back */}
+                                <div className="grid grid-cols-4 gap-1 text-[10px] font-bold">
+                                    <button
+                                        type="button"
+                                        onClick={() => duplicateLayer(activeSection.id, activeLayer)}
+                                        className="py-1.5 px-1 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-700 flex flex-col items-center gap-0.5"
+                                        title="Duplikat (Ctrl+D)"
+                                    >
+                                        <span className="material-icons text-sm">content_copy</span>
+                                        <span>Duplikat</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleUpdateLayer(activeSection.id, activeLayer.id, { locked: !activeLayer.locked })}
+                                        className={`py-1.5 px-1 rounded-lg flex flex-col items-center gap-0.5 ${activeLayer.locked ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}
+                                        title="Kunci posisi layer"
+                                    >
+                                        <span className="material-icons text-sm">{activeLayer.locked ? 'lock' : 'lock_open'}</span>
+                                        <span>{activeLayer.locked ? 'Terkunci' : 'Kunci'}</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleUpdateLayer(activeSection.id, activeLayer.id, { hidden: !activeLayer.hidden })}
+                                        className={`py-1.5 px-1 rounded-lg flex flex-col items-center gap-0.5 ${activeLayer.hidden ? 'bg-slate-800 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`}
+                                        title="Sembunyikan layer"
+                                    >
+                                        <span className="material-icons text-sm">{activeLayer.hidden ? 'visibility_off' : 'visibility'}</span>
+                                        <span>{activeLayer.hidden ? 'Hidden' : 'Tampil'}</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleUpdateLayer(activeSection.id, activeLayer.id, { zIndex: (activeLayer.zIndex ?? 10) + 5 })}
+                                        className="py-1.5 px-1 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-700 flex flex-col items-center gap-0.5"
+                                        title="Bawa ke depan"
+                                    >
+                                        <span className="material-icons text-sm">flip_to_front</span>
+                                        <span>Depan</span>
+                                    </button>
+                                </div>
+
+                                {/* Quick Align to Section */}
+                                <div>
+                                    <label className="block text-[10px] font-semibold text-slate-500 mb-1">Perataan Cepat ke Kanvas Blok</label>
+                                    <div className="grid grid-cols-6 gap-1 text-[10px] font-bold">
+                                        {[
+                                            { icon: 'align_horizontal_left', title: 'Rata Kiri', patch: { x: 2 } },
+                                            { icon: 'align_horizontal_center', title: 'Tengah Horizontal', patch: { x: Number(Math.max(0, 50 - (activeLayer.w || 30) / 2).toFixed(1)) } },
+                                            { icon: 'align_horizontal_right', title: 'Rata Kanan', patch: { x: Number(Math.max(0, 98 - (activeLayer.w || 30)).toFixed(1)) } },
+                                            { icon: 'align_vertical_top', title: 'Rata Atas', patch: { y: 2 } },
+                                            { icon: 'align_vertical_center', title: 'Tengah Vertikal', patch: { y: Number(Math.max(0, 50 - (activeLayer.h || 20) / 2).toFixed(1)) } },
+                                            { icon: 'align_vertical_bottom', title: 'Rata Bawah', patch: { y: Number(Math.max(0, 98 - (activeLayer.h || 20)).toFixed(1)) } },
+                                        ].map((al) => (
+                                            <button
+                                                key={al.title}
+                                                type="button"
+                                                title={al.title}
+                                                onClick={() => handleUpdateLayer(activeSection.id, activeLayer.id, al.patch)}
+                                                className="py-1 rounded bg-slate-100 hover:bg-emerald-100 text-slate-700 flex items-center justify-center"
+                                            >
+                                                <span className="material-icons text-sm">{al.icon}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
                                 <div className="grid grid-cols-2 gap-2">
                                     <div>
                                         <label className="block text-[11px] text-slate-500">Posisi X (%)</label>
@@ -855,6 +1060,19 @@ const InvitationVisualStudio = ({
                                     </div>
                                 </div>
 
+                                <div>
+                                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Animasi Layer (Live Web)</label>
+                                    <select
+                                        value={activeLayer.animation || 'none'}
+                                        onChange={(e) => handleUpdateLayer(activeSection.id, activeLayer.id, { animation: e.target.value })}
+                                        className="w-full px-2 py-1.5 border rounded-lg"
+                                    >
+                                        {LAYER_ANIMATION_OPTIONS.map((a) => (
+                                            <option key={a.key} value={a.key}>{a.label}</option>
+                                        ))}
+                                    </select>
+                                </div>
+
                                 {activeLayer.type === 'text' && (
                                     <div className="space-y-3 pt-2 border-t">
                                         <div>
@@ -866,10 +1084,11 @@ const InvitationVisualStudio = ({
                                                 className="w-full px-2.5 py-1.5 border rounded-lg"
                                             />
                                             <div className="flex flex-wrap gap-1 mt-1.5">
-                                                {DYNAMIC_TOKENS.slice(0, 8).map((tk) => (
+                                                {DYNAMIC_TOKENS.map((tk) => (
                                                     <button
                                                         key={tk.token}
                                                         type="button"
+                                                        title={tk.label}
                                                         onClick={() =>
                                                             handleUpdateLayer(activeSection.id, activeLayer.id, {
                                                                 text: `${activeLayer.text || ''}${tk.token}`,
@@ -884,15 +1103,22 @@ const InvitationVisualStudio = ({
                                         </div>
                                         <div className="grid grid-cols-2 gap-2">
                                             <div>
-                                                <label className="block text-[11px] text-slate-500">Jenis Font</label>
+                                                <label className="block text-[11px] text-slate-500">Font Layer</label>
                                                 <select
                                                     value={activeLayer.style?.fontFamily || 'script'}
                                                     onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { fontFamily: e.target.value })}
                                                     className="w-full px-2 py-1 border rounded-lg"
                                                 >
-                                                    <option value="script">Kaligrafi (Script)</option>
-                                                    <option value="heading">Judul (Heading)</option>
-                                                    <option value="body">Paragraf (Body)</option>
+                                                    <optgroup label="Ikuti Tema Global">
+                                                        <option value="script">Kaligrafi Tema</option>
+                                                        <option value="heading">Judul Tema</option>
+                                                        <option value="body">Paragraf Tema</option>
+                                                    </optgroup>
+                                                    <optgroup label="Pilih Font Bebas (Google Fonts)">
+                                                        {GOOGLE_FONT_OPTIONS.map((f) => (
+                                                            <option key={f.key} value={f.key}>{f.key}</option>
+                                                        ))}
+                                                    </optgroup>
                                                 </select>
                                             </div>
                                             <div>
@@ -902,6 +1128,43 @@ const InvitationVisualStudio = ({
                                                     value={activeLayer.style?.fontSize || 24}
                                                     onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { fontSize: Number(e.target.value) })}
                                                     className="w-full px-2 py-1 border rounded-lg"
+                                                />
+                                            </div>
+                                        </div>
+                                        <div className="grid grid-cols-3 gap-2">
+                                            <div>
+                                                <label className="block text-[11px] text-slate-500">Tebal</label>
+                                                <select
+                                                    value={activeLayer.style?.fontWeight || '600'}
+                                                    onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { fontWeight: e.target.value })}
+                                                    className="w-full px-1.5 py-1 border rounded-lg"
+                                                >
+                                                    <option value="400">Normal</option>
+                                                    <option value="500">Medium</option>
+                                                    <option value="600">SemiBold</option>
+                                                    <option value="700">Bold</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] text-slate-500">Spasi Huruf</label>
+                                                <input
+                                                    type="number"
+                                                    step="0.5"
+                                                    value={activeLayer.style?.letterSpacing ?? 0}
+                                                    onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { letterSpacing: Number(e.target.value) })}
+                                                    className="w-full px-1.5 py-1 border rounded-lg"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] text-slate-500">Tinggi Baris</label>
+                                                <input
+                                                    type="number"
+                                                    step="0.1"
+                                                    min="0.8"
+                                                    max="2.5"
+                                                    value={activeLayer.style?.lineHeight ?? 1.25}
+                                                    onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { lineHeight: Number(e.target.value) })}
+                                                    className="w-full px-1.5 py-1 border rounded-lg"
                                                 />
                                             </div>
                                         </div>
@@ -926,6 +1189,70 @@ const InvitationVisualStudio = ({
                                                     <option value="center">Tengah</option>
                                                     <option value="right">Kanan</option>
                                                 </select>
+                                            </div>
+                                        </div>
+                                        <div className="flex flex-wrap gap-1.5">
+                                            <button
+                                                type="button"
+                                                onClick={() => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { italic: !activeLayer.style?.italic })}
+                                                className={`px-2.5 py-1 rounded-lg border font-bold italic ${activeLayer.style?.italic ? 'bg-emerald-600 text-white border-emerald-600' : 'border-slate-200 text-slate-600'}`}
+                                            >
+                                                Italic
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { textTransform: activeLayer.style?.textTransform === 'uppercase' ? 'none' : 'uppercase' })}
+                                                className={`px-2.5 py-1 rounded-lg border font-bold ${activeLayer.style?.textTransform === 'uppercase' ? 'bg-emerald-600 text-white border-emerald-600' : 'border-slate-200 text-slate-600'}`}
+                                            >
+                                                HURUF BESAR
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { textShadow: !activeLayer.style?.textShadow })}
+                                                className={`px-2.5 py-1 rounded-lg border font-bold ${activeLayer.style?.textShadow ? 'bg-emerald-600 text-white border-emerald-600' : 'border-slate-200 text-slate-600'}`}
+                                            >
+                                                Shadow
+                                            </button>
+                                        </div>
+                                        <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-[10px] font-bold text-slate-600">Latar Belakang Teks (Badge/Box)</span>
+                                                {activeLayer.style?.bgColor && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { bgColor: '', borderWidth: 0 })}
+                                                        className="text-[10px] text-red-500 font-bold"
+                                                    >
+                                                        Hapus BG
+                                                    </button>
+                                                )}
+                                            </div>
+                                            <div className="grid grid-cols-3 gap-1.5">
+                                                <input
+                                                    type="color"
+                                                    value={activeLayer.style?.bgColor?.startsWith('#') ? activeLayer.style.bgColor : '#ffffff'}
+                                                    onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { bgColor: e.target.value, padding: activeLayer.style?.padding ?? 6, borderRadius: activeLayer.style?.borderRadius ?? 12 })}
+                                                    className="w-full h-7 border rounded"
+                                                    title="Warna BG Teks"
+                                                />
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    max="60"
+                                                    placeholder="Radius"
+                                                    value={activeLayer.style?.borderRadius ?? 0}
+                                                    onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { borderRadius: Number(e.target.value) })}
+                                                    className="px-1.5 py-1 border rounded text-[11px]"
+                                                />
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    max="32"
+                                                    placeholder="Padding"
+                                                    value={activeLayer.style?.padding ?? 4}
+                                                    onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { padding: Number(e.target.value) })}
+                                                    className="px-1.5 py-1 border rounded text-[11px]"
+                                                />
                                             </div>
                                         </div>
                                     </div>
@@ -978,6 +1305,18 @@ const InvitationVisualStudio = ({
                                                     className="w-full px-2 py-1 border rounded-lg"
                                                 />
                                             </div>
+                                        </div>
+                                        <div>
+                                            <label className="block text-[11px] text-slate-500">Filter Foto</label>
+                                            <select
+                                                value={activeLayer.style?.filterPreset || 'none'}
+                                                onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { filterPreset: e.target.value })}
+                                                className="w-full px-2 py-1 border rounded-lg"
+                                            >
+                                                {LAYER_FILTER_OPTIONS.map((f) => (
+                                                    <option key={f.key} value={f.key}>{f.label}</option>
+                                                ))}
+                                            </select>
                                         </div>
                                     </div>
                                 )}
@@ -1068,14 +1407,67 @@ const InvitationVisualStudio = ({
                                                 onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { shadow: e.target.checked })}
                                             />
                                         </label>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <div>
+                                                <label className="block text-[11px] text-slate-500">Filter Warna</label>
+                                                <select
+                                                    value={activeLayer.style?.filterPreset || 'none'}
+                                                    onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { filterPreset: e.target.value })}
+                                                    className="w-full px-2 py-1 border rounded-lg"
+                                                >
+                                                    {LAYER_FILTER_OPTIONS.map((f) => (
+                                                        <option key={f.key} value={f.key}>{f.label}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] text-slate-500">Blend Mode</label>
+                                                <select
+                                                    value={activeLayer.style?.blendMode || 'normal'}
+                                                    onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { blendMode: e.target.value })}
+                                                    className="w-full px-2 py-1 border rounded-lg"
+                                                >
+                                                    <option value="normal">Normal</option>
+                                                    <option value="multiply">Multiply (Transparan Putih)</option>
+                                                    <option value="screen">Screen (Transparan Hitam)</option>
+                                                    <option value="overlay">Overlay</option>
+                                                </select>
+                                            </div>
+                                        </div>
                                     </div>
                                 )}
 
                                 {activeLayer.type === 'shape' && (
-                                    <div className="space-y-2 pt-2 border-t">
+                                    <div className="space-y-2.5 pt-2 border-t">
                                         <div className="grid grid-cols-2 gap-2">
                                             <div>
-                                                <label className="block text-[11px] text-slate-500">Warna Isi</label>
+                                                <label className="block text-[11px] text-slate-500">Bentuk</label>
+                                                <select
+                                                    value={activeLayer.style?.shapeType || 'rectangle'}
+                                                    onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { shapeType: e.target.value })}
+                                                    className="w-full px-2 py-1 border rounded-lg"
+                                                >
+                                                    <option value="rectangle">Kotak / Kartu</option>
+                                                    <option value="arch">Kubah / Arch</option>
+                                                    <option value="circle">Lingkaran / Oval</option>
+                                                    <option value="pill">Kapsul / Pill</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] text-slate-500">Mode Isi</label>
+                                                <select
+                                                    value={activeLayer.style?.bgMode || 'solid'}
+                                                    onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { bgMode: e.target.value })}
+                                                    className="w-full px-2 py-1 border rounded-lg"
+                                                >
+                                                    <option value="solid">Warna Solid</option>
+                                                    <option value="gradient">Gradasi 2 Warna</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <div>
+                                                <label className="block text-[11px] text-slate-500">Warna Isi 1</label>
                                                 <input
                                                     type="color"
                                                     value={activeLayer.style?.bgColor?.startsWith('#') ? activeLayer.style.bgColor : '#ffffff'}
@@ -1083,24 +1475,126 @@ const InvitationVisualStudio = ({
                                                     className="w-full h-8 border rounded"
                                                 />
                                             </div>
+                                            {activeLayer.style?.bgMode === 'gradient' ? (
+                                                <div>
+                                                    <label className="block text-[11px] text-slate-500">Warna Isi 2</label>
+                                                    <input
+                                                        type="color"
+                                                        value={activeLayer.style?.bgGradientTo || '#D4AF37'}
+                                                        onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { bgGradientTo: e.target.value })}
+                                                        className="w-full h-8 border rounded"
+                                                    />
+                                                </div>
+                                            ) : (
+                                                <div>
+                                                    <label className="block text-[11px] text-slate-500">Warna Border</label>
+                                                    <input
+                                                        type="color"
+                                                        value={activeLayer.style?.borderColor || '#D4AF37'}
+                                                        onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { borderColor: e.target.value })}
+                                                        className="w-full h-8 border rounded"
+                                                    />
+                                                </div>
+                                            )}
+                                        </div>
+                                        <div className="grid grid-cols-3 gap-2">
                                             <div>
-                                                <label className="block text-[11px] text-slate-500">Warna Border</label>
+                                                <label className="block text-[11px] text-slate-500">Radius</label>
                                                 <input
-                                                    type="color"
-                                                    value={activeLayer.style?.borderColor || '#D4AF37'}
-                                                    onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { borderColor: e.target.value })}
-                                                    className="w-full h-8 border rounded"
+                                                    type="number"
+                                                    value={activeLayer.style?.borderRadius ?? 16}
+                                                    onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { borderRadius: Number(e.target.value) })}
+                                                    className="w-full px-1.5 py-1 border rounded-lg"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] text-slate-500">Tebal Garis</label>
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    max="16"
+                                                    value={activeLayer.style?.borderWidth ?? 1}
+                                                    onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { borderWidth: Number(e.target.value) })}
+                                                    className="w-full px-1.5 py-1 border rounded-lg"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] text-slate-500">Blur Kaca</label>
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    max="24"
+                                                    value={activeLayer.style?.backdropBlur ?? 0}
+                                                    onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { backdropBlur: Number(e.target.value) })}
+                                                    className="w-full px-1.5 py-1 border rounded-lg"
                                                 />
                                             </div>
                                         </div>
-                                        <div>
-                                            <label className="block text-[11px] text-slate-500">Lengkungan Sudut (px)</label>
-                                            <input
-                                                type="number"
-                                                value={activeLayer.style?.borderRadius ?? 16}
-                                                onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { borderRadius: Number(e.target.value) })}
-                                                className="w-full px-2 py-1 border rounded-lg"
-                                            />
+                                        <div className="grid grid-cols-2 gap-2 items-center">
+                                            <select
+                                                value={activeLayer.style?.borderStyle || 'solid'}
+                                                onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { borderStyle: e.target.value })}
+                                                className="px-2 py-1 border rounded-lg"
+                                            >
+                                                <option value="solid">Garis Solid</option>
+                                                <option value="dashed">Garis Putus</option>
+                                                <option value="double">Garis Ganda</option>
+                                            </select>
+                                            <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={Boolean(activeLayer.style?.shadow)}
+                                                    onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { shadow: e.target.checked })}
+                                                />
+                                                <span>Bayangan</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {activeLayer.type === 'divider' && (
+                                    <div className="space-y-2.5 pt-2 border-t">
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <div>
+                                                <label className="block text-[11px] text-slate-500">Warna Garis</label>
+                                                <input
+                                                    type="color"
+                                                    value={activeLayer.style?.lineColor || '#D4AF37'}
+                                                    onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { lineColor: e.target.value })}
+                                                    className="w-full h-8 border rounded"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-[11px] text-slate-500">Tebal (px)</label>
+                                                <input
+                                                    type="number"
+                                                    min="1"
+                                                    max="10"
+                                                    value={activeLayer.style?.lineWidth ?? 2}
+                                                    onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { lineWidth: Number(e.target.value) })}
+                                                    className="w-full px-2 py-1 border rounded-lg"
+                                                />
+                                            </div>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-2 items-center">
+                                            <select
+                                                value={activeLayer.style?.lineStyle || 'solid'}
+                                                onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { lineStyle: e.target.value })}
+                                                className="px-2 py-1 border rounded-lg"
+                                            >
+                                                <option value="solid">Solid</option>
+                                                <option value="dashed">Putus-putus</option>
+                                                <option value="dotted">Titik-titik</option>
+                                                <option value="double">Ganda</option>
+                                            </select>
+                                            <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={activeLayer.style?.withDiamond !== false}
+                                                    onChange={(e) => handleUpdateLayerStyle(activeSection.id, activeLayer.id, { withDiamond: e.target.checked })}
+                                                />
+                                                <span>Diamond Tengah</span>
+                                            </label>
                                         </div>
                                     </div>
                                 )}
@@ -2216,6 +2710,22 @@ const InvitationVisualStudio = ({
                                                     />
                                                 </div>
                                                 <label className="flex items-center justify-between font-semibold text-slate-600">
+                                                    <span>Tampilkan Statistik Kehadiran</span>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={cfg.showStats !== false}
+                                                        onChange={(e) => updateSectionConfig(secId, { showStats: e.target.checked })}
+                                                    />
+                                                </label>
+                                                <label className="flex items-center justify-between font-semibold text-slate-600">
+                                                    <span>Kolom Hubungan / Asal Tamu</span>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={cfg.showRelationField !== false}
+                                                        onChange={(e) => updateSectionConfig(secId, { showRelationField: e.target.checked })}
+                                                    />
+                                                </label>
+                                                <label className="flex items-center justify-between font-semibold text-slate-600">
                                                     <span>Kolom Jumlah Tamu</span>
                                                     <input
                                                         type="checkbox"
@@ -2379,7 +2889,37 @@ const InvitationVisualStudio = ({
                         {/* GLOBAL THEME INSPECTOR */}
                         {inspectorMode === 'theme' && (
                             <>
-                                <div className="grid grid-cols-2 gap-2.5">
+                                <div>
+                                    <label className="block text-[11px] font-bold text-slate-600 mb-1.5">Preset Palet Warna 1-Klik</label>
+                                    <div className="grid grid-cols-2 gap-1.5">
+                                        {THEME_PALETTE_PRESETS.map((pal) => (
+                                            <button
+                                                key={pal.name}
+                                                type="button"
+                                                onClick={() =>
+                                                    updateTheme({
+                                                        primaryColor: pal.primaryColor,
+                                                        secondaryColor: pal.secondaryColor,
+                                                        bgColor: pal.bgColor,
+                                                        surfaceColor: pal.surfaceColor,
+                                                        textColor: pal.textColor,
+                                                        mutedColor: pal.mutedColor,
+                                                    })
+                                                }
+                                                className="p-2 rounded-xl border border-slate-200 hover:border-emerald-500 text-left transition bg-white"
+                                            >
+                                                <div className="flex items-center gap-1 mb-1">
+                                                    {[pal.bgColor, pal.primaryColor, pal.secondaryColor, pal.textColor].map((hex, i) => (
+                                                        <span key={i} className="w-3.5 h-3.5 rounded-full border border-slate-300" style={{ backgroundColor: hex }} />
+                                                    ))}
+                                                </div>
+                                                <div className="text-[10px] font-bold text-slate-800 truncate">{pal.name}</div>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2.5 pt-2 border-t">
                                     {[
                                         { key: 'primaryColor', label: 'Warna Utama' },
                                         { key: 'secondaryColor', label: 'Aksen Emas/Sekunder' },

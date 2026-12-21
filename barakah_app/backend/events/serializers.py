@@ -325,8 +325,22 @@ class EventSerializer(serializers.ModelSerializer):
         fields = '__all__'
         read_only_fields = ('created_by', 'slug', 'created_at', 'updated_at')
 
+    def _resolve_existing_image_url(self, field, request=None):
+        if field and field.name and field.storage.exists(field.name):
+            url = field.url
+            return request.build_absolute_uri(url) if request else url
+        return None
+
     def to_representation(self, instance):
         rep = super().to_representation(instance)
+        request = self.context.get('request')
+
+        # Ensure broken/missing image files on storage don't produce dead URLs
+        thumb_url = self._resolve_existing_image_url(instance.thumbnail, request)
+        header_url = self._resolve_existing_image_url(instance.header_image, request)
+        rep['thumbnail'] = thumb_url or header_url
+        rep['header_image'] = header_url or thumb_url
+
         if getattr(instance, 'is_online', False):
             rep['location'] = "Online"
             request = self.context.get('request')

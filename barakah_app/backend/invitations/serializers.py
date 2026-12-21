@@ -1,5 +1,6 @@
 import json
 from rest_framework import serializers
+from .excel_export import summarize_rsvps
 from .models import (
     InvitationAsset,
     InvitationTemplate,
@@ -70,7 +71,10 @@ class InvitationTemplateSerializer(serializers.ModelSerializer):
 class InvitationRsvpSerializer(serializers.ModelSerializer):
     class Meta:
         model = InvitationRsvp
-        fields = ['id', 'invitation', 'guest_name', 'attendance', 'guest_count', 'message', 'is_visible', 'created_at']
+        fields = [
+            'id', 'invitation', 'guest_name', 'guest_relation', 'guest_phone',
+            'attendance', 'guest_count', 'message', 'is_visible', 'created_at',
+        ]
         read_only_fields = ['id', 'invitation', 'created_at']
 
     def validate_guest_name(self, value):
@@ -137,6 +141,7 @@ class DigitalInvitationSerializer(serializers.ModelSerializer):
     public_path = serializers.ReadOnlyField()
     rsvp_count = serializers.SerializerMethodField()
     rsvp_hadir_count = serializers.SerializerMethodField()
+    rsvp_summary = serializers.SerializerMethodField()
 
     class Meta:
         model = DigitalInvitation
@@ -145,7 +150,7 @@ class DigitalInvitationSerializer(serializers.ModelSerializer):
             'unique_code', 'slug',
             'title', 'client_name', 'client_phone', 'event_category',
             'status', 'views_count', 'client_data', 'custom_design',
-            'effective_design', 'public_path', 'rsvp_count', 'rsvp_hadir_count',
+            'effective_design', 'public_path', 'rsvp_count', 'rsvp_hadir_count', 'rsvp_summary',
             'created_at', 'updated_at',
         ]
         read_only_fields = ['id', 'template_name', 'assigned_pic_name', 'assigned_pic_ref_code', 'effective_design', 'public_path', 'views_count', 'created_at', 'updated_at']
@@ -171,6 +176,9 @@ class DigitalInvitationSerializer(serializers.ModelSerializer):
 
     def get_rsvp_hadir_count(self, obj):
         return obj.rsvps.filter(attendance='hadir').count()
+
+    def get_rsvp_summary(self, obj):
+        return summarize_rsvps(obj.rsvps.all())
 
     def validate_unique_code(self, value):
         code = (value or '').strip().upper().replace(' ', '-')
@@ -200,6 +208,7 @@ class PublicDigitalInvitationSerializer(serializers.ModelSerializer):
     effective_design = serializers.SerializerMethodField()
     template_name = serializers.SerializerMethodField()
     rsvps = serializers.SerializerMethodField()
+    rsvp_summary = serializers.SerializerMethodField()
     public_path = serializers.ReadOnlyField()
 
     class Meta:
@@ -207,7 +216,7 @@ class PublicDigitalInvitationSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'unique_code', 'slug', 'title', 'event_category',
             'status', 'views_count', 'client_data', 'effective_design',
-            'template_name', 'rsvps', 'public_path', 'created_at',
+            'template_name', 'rsvps', 'rsvp_summary', 'public_path', 'created_at',
         ]
 
     def get_template_name(self, obj):
@@ -221,8 +230,11 @@ class PublicDigitalInvitationSerializer(serializers.ModelSerializer):
         return {'theme': {}, 'music': {}, 'sections': []}
 
     def get_rsvps(self, obj):
-        visible = obj.rsvps.filter(is_visible=True)[:100]
+        visible = obj.rsvps.filter(is_visible=True)[:500]
         return InvitationRsvpSerializer(visible, many=True).data
+
+    def get_rsvp_summary(self, obj):
+        return summarize_rsvps(obj.rsvps.filter(is_visible=True))
 
 
 class InvitationOrderSerializer(serializers.ModelSerializer):

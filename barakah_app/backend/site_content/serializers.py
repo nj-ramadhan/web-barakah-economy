@@ -61,7 +61,12 @@ class ActivitySerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         representation = super().to_representation(instance)
-        if not representation.get('header_image'):
+        has_valid_own_image = bool(
+            instance.header_image
+            and instance.header_image.name
+            and instance.header_image.storage.exists(instance.header_image.name)
+        )
+        if not has_valid_own_image:
             image_url = instance.get_image_url
             if image_url:
                 request = self.context.get('request')
@@ -69,6 +74,8 @@ class ActivitySerializer(serializers.ModelSerializer):
                     representation['header_image'] = request.build_absolute_uri(image_url)
                 else:
                     representation['header_image'] = image_url
+            else:
+                representation['header_image'] = None
         return representation
 
 class HeroBannerSerializer(serializers.ModelSerializer):

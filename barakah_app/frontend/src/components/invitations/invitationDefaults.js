@@ -4,22 +4,130 @@ export const GOOGLE_FONT_OPTIONS = [
     { key: 'Cormorant Garamond', label: 'Cormorant Garamond (Editorial Klasik)' },
     { key: 'Playfair Display', label: 'Playfair Display (Elegan & Mewah)' },
     { key: 'Cinzel', label: 'Cinzel (Royal Serif)' },
+    { key: 'Marcellus', label: 'Marcellus (Klasik Romawi)' },
+    { key: 'Bodoni Moda', label: 'Bodoni Moda (High Fashion Editorial)' },
+    { key: 'Lora', label: 'Lora (Serif Hangat & Nyaman)' },
     { key: 'Great Vibes', label: 'Great Vibes (Kaligrafi Romantis)' },
     { key: 'Dancing Script', label: 'Dancing Script (Script Modern)' },
     { key: 'Alex Brush', label: 'Alex Brush (Kaligrafi Halus)' },
     { key: 'Sacramento', label: 'Sacramento (Tulisan Tangan Tipis)' },
-    { key: 'Amiri', label: 'Amiri (Klasik Islami)' },
+    { key: 'Parisienne', label: 'Parisienne (Script Perancis Lembut)' },
+    { key: 'Allura', label: 'Allura (Kaligrafi Klasik)' },
+    { key: 'Pinyon Script', label: 'Pinyon Script (Kaligrafi Formal)' },
+    { key: 'Tangerine', label: 'Tangerine (Kaligrafi Tinggi)' },
+    { key: 'Amiri', label: 'Amiri (Klasik Islami / Arab)' },
+    { key: 'Scheherazade New', label: 'Scheherazade New (Naskh Islami)' },
     { key: 'Plus Jakarta Sans', label: 'Plus Jakarta Sans (Bersih & Modern)' },
     { key: 'Poppins', label: 'Poppins (Bulat & Ramah)' },
+    { key: 'Montserrat', label: 'Montserrat (Geometris Elegan)' },
+    { key: 'DM Sans', label: 'DM Sans (Bersih Editorial)' },
+    { key: 'Quicksand', label: 'Quicksand (Lembut & Ringan)' },
     { key: 'Inter', label: 'Inter (Minimalis)' },
 ];
 
 export const PHOTO_SHAPE_OPTIONS = [
     { key: 'arch', label: 'Kubah / Arch' },
+    { key: 'arch-pointed', label: 'Kubah Islami Runcing' },
+    { key: 'arch-bottom', label: 'Kubah Terbalik' },
     { key: 'oval', label: 'Oval Klasik' },
     { key: 'circle', label: 'Lingkaran' },
+    { key: 'pill', label: 'Kapsul / Pill' },
+    { key: 'hexagon', label: 'Hexagon Modern' },
+    { key: 'diamond', label: 'Belah Ketupat' },
     { key: 'rounded', label: 'Kotak Lengkung' },
     { key: 'square', label: 'Kotak Tegas' },
+];
+
+export const THEME_PALETTE_PRESETS = [
+    {
+        name: 'Emerald Royal Gold',
+        primaryColor: '#0F5132',
+        secondaryColor: '#D4AF37',
+        bgColor: '#FAF6EE',
+        surfaceColor: '#FFFFFF',
+        textColor: '#1E2923',
+        mutedColor: '#5C6F63',
+    },
+    {
+        name: 'Midnight Luxury',
+        primaryColor: '#D4AF37',
+        secondaryColor: '#F3DC9B',
+        bgColor: '#0F172A',
+        surfaceColor: '#1E293B',
+        textColor: '#F8FAFC',
+        mutedColor: '#CBD5E1',
+    },
+    {
+        name: 'Dusty Rose Ivory',
+        primaryColor: '#A94D62',
+        secondaryColor: '#D6A4A4',
+        bgColor: '#FFF7F8',
+        surfaceColor: '#FFFFFF',
+        textColor: '#3B2329',
+        mutedColor: '#7D5C64',
+    },
+    {
+        name: 'Sage Botanical',
+        primaryColor: '#527359',
+        secondaryColor: '#9EB9A2',
+        bgColor: '#F4F8F4',
+        surfaceColor: '#FFFFFF',
+        textColor: '#253328',
+        mutedColor: '#5F7163',
+    },
+    {
+        name: 'Javanese Heritage',
+        primaryColor: '#7A4B23',
+        secondaryColor: '#C89B54',
+        bgColor: '#F9F3E7',
+        surfaceColor: '#FFFDF8',
+        textColor: '#332214',
+        mutedColor: '#755B43',
+    },
+    {
+        name: 'Terracotta Rustic',
+        primaryColor: '#B55B3D',
+        secondaryColor: '#DF9B78',
+        bgColor: '#FBF3EC',
+        surfaceColor: '#FFFFFF',
+        textColor: '#3B231A',
+        mutedColor: '#7A5B4E',
+    },
+    {
+        name: 'Ocean Pearl Navy',
+        primaryColor: '#1E3A5F',
+        secondaryColor: '#B59B6B',
+        bgColor: '#F4F7FA',
+        surfaceColor: '#FFFFFF',
+        textColor: '#16253A',
+        mutedColor: '#5A6D82',
+    },
+    {
+        name: 'Minimalist Monochrome',
+        primaryColor: '#18181B',
+        secondaryColor: '#A1A1AA',
+        bgColor: '#FAFAFA',
+        surfaceColor: '#FFFFFF',
+        textColor: '#18181B',
+        mutedColor: '#63636B',
+    },
+];
+
+export const LAYER_ANIMATION_OPTIONS = [
+    { key: 'none', label: 'Tanpa Animasi' },
+    { key: 'float', label: 'Melayang Halus (Float)' },
+    { key: 'sway', label: 'Bergoyang Lembut (Bunga/Lentera)' },
+    { key: 'pulse', label: 'Berkilau Pelan (Pulse)' },
+    { key: 'fade-in', label: 'Muncul Halus (Fade In)' },
+];
+
+export const LAYER_FILTER_OPTIONS = [
+    { key: 'none', label: 'Normal', css: '' },
+    { key: 'warm', label: 'Hangat (Warm)', css: 'sepia(0.22) saturate(1.15)' },
+    { key: 'vintage', label: 'Vintage Klasik', css: 'sepia(0.45) contrast(0.95) brightness(1.03)' },
+    { key: 'bw', label: 'Hitam Putih', css: 'grayscale(1) contrast(1.08)' },
+    { key: 'bright', label: 'Cerah Lembut', css: 'brightness(1.1) contrast(0.96)' },
+    { key: 'vivid', label: 'Tajam & Kontras', css: 'contrast(1.16) saturate(1.2)' },
 ];
 
 export const DYNAMIC_TOKENS = [
@@ -199,10 +307,20 @@ export const getPhotoShapeStyle = (shape) => {
     switch (shape) {
         case 'arch':
             return { borderRadius: '9999px 9999px 18px 18px' };
+        case 'arch-pointed':
+            return { borderRadius: '50% 50% 14px 14px / 38% 38% 14px 14px', clipPath: 'polygon(50% 0%, 88% 16%, 100% 42%, 100% 100%, 0% 100%, 0% 42%, 12% 16%)' };
+        case 'arch-bottom':
+            return { borderRadius: '18px 18px 9999px 9999px' };
         case 'oval':
             return { borderRadius: '50% / 42%' };
         case 'circle':
             return { borderRadius: '9999px' };
+        case 'pill':
+            return { borderRadius: '9999px' };
+        case 'hexagon':
+            return { borderRadius: '0px', clipPath: 'polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%)' };
+        case 'diamond':
+            return { borderRadius: '0px', clipPath: 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)' };
         case 'rounded':
             return { borderRadius: '22px' };
         case 'square':
@@ -289,6 +407,26 @@ export const createDefaultLayer = (type = 'text', extra = {}) => {
                 borderColor: '#D4AF37',
                 borderWidth: 1,
                 borderRadius: 20,
+            },
+        };
+    }
+    if (type === 'divider') {
+        return {
+            id,
+            type: 'divider',
+            name: extra.name || 'Garis Pemisah',
+            x: extra.x ?? 15,
+            y: extra.y ?? 50,
+            w: extra.w ?? 70,
+            h: extra.h ?? 3,
+            rotation: 0,
+            opacity: 1,
+            zIndex: 18,
+            style: {
+                lineColor: '#D4AF37',
+                lineWidth: 2,
+                lineStyle: 'solid', // 'solid' | 'dashed' | 'dotted' | 'double'
+                withDiamond: true,
             },
         };
     }
