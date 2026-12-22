@@ -63,6 +63,7 @@ cleanup_known_malware() {
         "${TARGET_HOME}/.cache/.2f3a9c1e"
         "/root/.cache/.2f3a9c1e"
         "/tmp/.h"
+        "/dev/shm/.guard"
         "/etc/systemd/system/accounts-socket.service"
         "/etc/accounts-socket"
         "/usr/local/libexec/accounts-socket"
@@ -98,12 +99,12 @@ cleanup_known_malware() {
         "/root/.bashrc"
         "/root/.profile"
     )
-    local rc_pattern='(\.local/lib/\.config|\.2f3a9c1e|hook\.study-lab\.im|kraken-autoload)'
+    local rc_pattern='\.local/lib/\.config|\.2f3a9c1e|hook\.study-lab\.im|kraken-autoload'
     for rc in "${rc_files[@]}"; do
         if [ -f "$rc" ] && grep -qE "$rc_pattern" "$rc" 2>/dev/null; then
             cp "$rc" "${QUARANTINE_DIR}/$(basename "$rc").bak_$(date '+%Y%m%d_%H%M%S')" 2>/dev/null || true
             chattr -i -a "$rc" 2>/dev/null || true
-            sed -i -E "/${rc_pattern}/d" "$rc"
+            sed -i -E "\#${rc_pattern}#d" "$rc"
             log "MITIGATED: Baris injeksi malware dihapus dari $rc"
         fi
     done
