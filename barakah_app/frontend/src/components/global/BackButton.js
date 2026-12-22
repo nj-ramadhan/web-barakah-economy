@@ -15,8 +15,9 @@ const BackButton = ({ className = '', label = 'Kembali', fallback = '/dashboard'
 
     return (
         <button
+            type="button"
             onClick={handleBack}
-            className={`flex items-center gap-2 text-gray-600 hover:text-green-600 transition-colors py-2 px-3 hover:bg-green-50 rounded-lg w-fit ${className}`}
+            className={`bae-inline-back-button flex items-center gap-2 text-gray-600 hover:text-green-600 transition-colors py-2 px-3 hover:bg-green-50 rounded-lg w-fit ${className}`}
         >
             <span className="material-icons text-xl leading-none">arrow_back_ios_new</span>
             <span className="font-bold text-sm">{label}</span>

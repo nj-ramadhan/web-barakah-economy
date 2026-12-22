@@ -175,10 +175,12 @@ const PageTutorialManager = () => {
   useEffect(() => {
     if (typeof document === 'undefined') return;
     document.body.classList.toggle('bae-has-subbar', Boolean(showSubBar));
+    document.body.classList.toggle('bae-has-back-button', Boolean(showBackButton));
     return () => {
       document.body.classList.remove('bae-has-subbar');
+      document.body.classList.remove('bae-has-back-button');
     };
-  }, [showSubBar]);
+  }, [showSubBar, showBackButton]);
 
   const handleBack = () => {
     if (window.history.length > 1) {

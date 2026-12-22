@@ -28,3 +28,8 @@
     padding-top: 7.5rem;
   }
 }
+
+/* Hide duplicate inline BackButton when global sub-bar Kembali button is visible */
+body.bae-has-back-button .bae-inline-back-button {
+  display: none !important;
+}

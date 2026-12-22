@@ -1,5 +1,5 @@
 // pages/DashboardDigitalProductsPage.js
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Helmet } from 'react-helmet';
@@ -37,6 +37,7 @@ const CATEGORY_CHOICES = [
 
 const DashboardDigitalProductsPage = () => {
     const navigate = useNavigate();
+    const formRef = useRef(null);
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [showForm, setShowForm] = useState(false);
@@ -113,13 +114,15 @@ const DashboardDigitalProductsPage = () => {
 
     const handleEdit = (product) => {
         setEditingProduct(product);
-        setTitle(product.title);
-        setDescription(product.description);
-        setCategory(product.category);
-        setPrice(parseCurrency(product.price) || 0);
-        setDigitalLink(product.digital_link);
-        setIsActive(product.is_active);
+        setTitle(product.title || '');
+        setDescription(product.description || '');
+        setCategory(product.category || 'lainnya');
+        const parsedPrice = parseCurrency(product.price);
+        setPrice(parsedPrice === '' ? 0 : parsedPrice);
+        setDigitalLink(product.digital_link || '');
+        setIsActive(Boolean(product.is_active));
         setVisibility(product.visibility || 'global');
+        setThumbnail(null);
         setThumbnailPreview(getMediaUrl(product.thumbnail_url || product.thumbnail));
 
         const detailsObj = {
@@ -134,9 +137,18 @@ const DashboardDigitalProductsPage = () => {
         setOwnBankName(detailsObj.own_bank_name);
         setOwnBankAccount(detailsObj.own_bank_account);
         setOwnBankHolder(detailsObj.own_bank_holder);
+        setOwnQrisImage(null);
         setOwnQrisImagePreview(getMediaUrl(detailsObj.own_qris_image));
         setUseOwnBank(detailsObj.own_bank_status !== 'none');
         setShowForm(true);
+
+        setTimeout(() => {
+            if (formRef.current) {
+                formRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } else {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }, 50);
     };
 
     const handleDelete = async (productId) => {
@@ -309,7 +321,7 @@ const DashboardDigitalProductsPage = () => {
 
                 {/* Form */}
                 {showForm && (
-                    <form onSubmit={handleSubmit} className="bg-white rounded-xl shadow-sm p-4 mb-6 space-y-3">
+                    <form ref={formRef} onSubmit={handleSubmit} className="scroll-mt-28 bg-white rounded-xl shadow-sm p-4 mb-6 space-y-3">
                         <h2 className="font-semibold text-gray-800 mb-2">
                             {editingProduct ? 'Edit Produk' : 'Tambah Produk Baru'}
                         </h2>
@@ -578,6 +590,7 @@ const DashboardDigitalProductsPage = () => {
                                     </div>
                                     <div className="flex gap-1 flex-shrink-0">
                                         <button
+                                            type="button"
                                             onClick={() => handleToggleActive(product)}
                                             className={`w-8 h-8 flex items-center justify-center rounded-lg transition ${product.is_active
                                                 ? 'bg-green-50 text-green-600 hover:bg-green-100'
@@ -590,6 +603,7 @@ const DashboardDigitalProductsPage = () => {
                                             </span>
                                         </button>
                                         <button
+                                            type="button"
                                             onClick={() => handleViewBuyers(product)}
                                             className="w-8 h-8 flex items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-100 transition"
                                             title="Lihat Pembeli"
@@ -597,6 +611,7 @@ const DashboardDigitalProductsPage = () => {
                                             <span className="material-icons text-lg">group</span>
                                         </button>
                                         <button
+                                            type="button"
                                             onClick={() => handleEdit(product)}
                                             className="w-8 h-8 flex items-center justify-center rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 transition"
                                             title="Edit"
@@ -604,6 +619,7 @@ const DashboardDigitalProductsPage = () => {
                                             <span className="material-icons text-lg">edit</span>
                                         </button>
                                         <button
+                                            type="button"
                                             onClick={() => handleDelete(product.id)}
                                             className="w-8 h-8 flex items-center justify-center rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition"
                                             title="Hapus"
