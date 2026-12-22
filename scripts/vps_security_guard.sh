@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# BAE VPS Security Hardening, Malware Cleanup & Auto-Watchdog Script
+# BAE VPS Security Hardening, Malware Cleanup & Auto-Watchdog Script (v2)
 # Lokasi repo: scripts/vps_security_guard.sh
 #
 # Penggunaan:
 #   chmod +x scripts/vps_security_guard.sh
-#   sudo bash scripts/vps_security_guard.sh --install    # Bersihkan + Harden + Pasang Cron Watchdog
+#   sudo bash scripts/vps_security_guard.sh --install    # Update + Bersihkan + Harden + Cron
 #   sudo bash scripts/vps_security_guard.sh --check      # Mode cron (deteksi & mitigasi otomatis)
 #   sudo bash scripts/vps_security_guard.sh --harden-ssh # Opsional: nonaktifkan login password SSH
 # ==============================================================================
@@ -24,7 +24,9 @@ MODE="${1:---install}"
 
 log() {
     local msg="[$(date '+%Y-%m-%d %H:%M:%S')] $*"
-    echo "$msg"
+    if [ "$MODE" != "--check" ] || [ -t 1 ]; then
+        echo "$msg"
+    fi
     echo "$msg" >> "$LOG_FILE" 2>/dev/null || true
 }
 
@@ -35,27 +37,55 @@ require_root() {
     fi
 }
 
+quarantine_path() {
+    local target="$1"
+    if [ -e "$target" ] || [ -L "$target" ]; then
+        log "ALERT: Ditemukan artefak berbahaya: $target"
+        pkill -9 -f "$target" 2>/dev/null || true
+        chattr -i -a -R "$target" 2>/dev/null || true
+        chmod 000 "$target" 2>/dev/null || true
+        local qname
+        qname="$(date '+%Y%m%d_%H%M%S')_$(echo "$target" | tr '/' '_')"
+        mv "$target" "${QUARANTINE_DIR}/${qname}" 2>/dev/null || rm -rf "$target"
+        log "MITIGATED: $target dikarantina ke ${QUARANTINE_DIR}/${qname}"
+    fi
+}
+
 cleanup_known_malware() {
-    log "=== [1] Pemeriksaan & Pembersihan Malware Persisten ==="
+    [ "$MODE" = "--install" ] && log "=== [1] Pemeriksaan & Pembersihan Malware Persisten (v2) ==="
     mkdir -p "$QUARANTINE_DIR"
     chmod 700 "$QUARANTINE_DIR"
 
-    # 1a. Cek & karantina file malware yang terdeteksi (.local/lib/.config)
-    local bad_files=(
+    # 1a. Karantina seluruh file/folder backdoor yang pernah ditemukan
+    local bad_paths=(
         "${TARGET_HOME}/.local/lib/.config"
         "/root/.local/lib/.config"
+        "${TARGET_HOME}/.cache/.2f3a9c1e"
+        "/root/.cache/.2f3a9c1e"
+        "/tmp/.h"
+        "/etc/systemd/system/accounts-socket.service"
+        "/etc/accounts-socket"
+        "/usr/local/libexec/accounts-socket"
+        "/etc/systemd/system/terminate.service"
+        "/etc/systemd/system/terminate.timer"
+        "/usr/local/bin/terminate-engine"
+        "/usr/local/bin/terminate-runner"
+        "/usr/sbin/terminate"
     )
-    for bf in "${bad_files[@]}"; do
-        if [ -e "$bf" ] || [ -L "$bf" ]; then
-            log "ALERT: Ditemukan file mencurigakan: $bf"
-            pkill -9 -f "$bf" 2>/dev/null || true
-            local qname
-            qname="$(date '+%Y%m%d_%H%M%S')_$(echo "$bf" | tr '/' '_')"
-            chmod 000 "$bf" 2>/dev/null || true
-            mv "$bf" "${QUARANTINE_DIR}/${qname}" 2>/dev/null || rm -f "$bf"
-            log "MITIGATED: $bf dihentikan & dikarantina ke ${QUARANTINE_DIR}/${qname}"
+    local systemd_dirty=0
+    for bp in "${bad_paths[@]}"; do
+        if [ -e "$bp" ] || [ -L "$bp" ]; then
+            if [[ "$bp" == /etc/systemd/system/* ]]; then
+                local svc
+                svc="$(basename "$bp")"
+                systemctl stop "$svc" 2>/dev/null || true
+                systemctl disable "$svc" 2>/dev/null || true
+                systemd_dirty=1
+            fi
+            quarantine_path "$bp"
         fi
     done
+    [ "$systemd_dirty" -eq 1 ] && systemctl daemon-reload 2>/dev/null || true
 
     # 1b. Hapus baris injeksi dari file startup shell
     local rc_files=(
@@ -68,47 +98,90 @@ cleanup_known_malware() {
         "/root/.bashrc"
         "/root/.profile"
     )
+    local rc_pattern='(\.local/lib/\.config|\.2f3a9c1e|hook\.study-lab\.im|kraken-autoload)'
     for rc in "${rc_files[@]}"; do
-        if [ -f "$rc" ] && grep -q "\.local/lib/\.config" "$rc" 2>/dev/null; then
+        if [ -f "$rc" ] && grep -qE "$rc_pattern" "$rc" 2>/dev/null; then
             cp "$rc" "${QUARANTINE_DIR}/$(basename "$rc").bak_$(date '+%Y%m%d_%H%M%S')" 2>/dev/null || true
-            sed -i '/\.local\/lib\/\.config/d' "$rc"
-            log "MITIGATED: Baris injeksi .local/lib/.config dihapus dari $rc"
+            chattr -i -a "$rc" 2>/dev/null || true
+            sed -i -E "/${rc_pattern}/d" "$rc"
+            log "MITIGATED: Baris injeksi malware dihapus dari $rc"
         fi
     done
 
-    # 1c. Cek proses CPU tinggi mencurigakan dari /tmp, /dev/shm, atau .local/lib
-    local suspect_pids
-    suspect_pids=$(ps -eo pid,cmd --no-headers | grep -E '(/tmp/|/dev/shm/|\.local/lib/\.config|xmrig|kdevtmpfsi|kinsing)' | grep -v grep | awk '{print $1}' || true)
-    if [ -n "$suspect_pids" ]; then
-        for pid in $suspect_pids; do
-            local pcmd
-            pcmd=$(ps -p "$pid" -o cmd= 2>/dev/null || echo "unknown")
-            log "ALERT: Menghentikan proses mencurigakan PID=$pid CMD=$pcmd"
-            kill -9 "$pid" 2>/dev/null || true
-        done
+    # 1c. Bersihkan crontab user target & root dari pola malware
+    local cron_pattern='(\.local/lib/\.config|\.2f3a9c1e|__sp|hook\.study-lab\.im|kraken-autoload)'
+    for cu in "$TARGET_USER" "root"; do
+        if crontab -u "$cu" -l 2>/dev/null | grep -qE "$cron_pattern"; then
+            crontab -u "$cu" -l 2>/dev/null | grep -vE "$cron_pattern" | crontab -u "$cu" -
+            log "MITIGATED: Baris malware dihapus dari crontab user $cu"
+        fi
+    done
+
+    # 1d. Pastikan SSH key "kraken" tidak muncul lagi & buka immutable jika dikunci ulang
+    for ak in "${TARGET_HOME}/.ssh/authorized_keys" "/root/.ssh/authorized_keys"; do
+        if [ -f "$ak" ] && grep -q "kraken" "$ak" 2>/dev/null; then
+            local ak_dir
+            ak_dir="$(dirname "$ak")"
+            chattr -i -a "$ak_dir" "$ak" 2>/dev/null || true
+            cp "$ak" "${QUARANTINE_DIR}/$(basename "$ak").bak_$(date '+%Y%m%d_%H%M%S')" 2>/dev/null || true
+            sed -i '/kraken/d' "$ak"
+            chmod 600 "$ak" 2>/dev/null || true
+            log "MITIGATED: SSH key 'kraken' dihapus dari $ak"
+        fi
+    done
+
+    # 1e. Pastikan domain C2 penyerang tetap diblokir di /etc/hosts
+    if ! grep -q "hook.study-lab.im" /etc/hosts 2>/dev/null; then
+        echo "127.0.0.1 hook.study-lab.im" >> /etc/hosts
+        log "MITIGATED: hook.study-lab.im diblokir di /etc/hosts"
     fi
 
-    # 1d. Cek file executable baru yang mencurigakan di /dev/shm & .local/lib
-    if [ -d "${TARGET_HOME}/.local/lib" ]; then
-        find "${TARGET_HOME}/.local/lib" -maxdepth 2 -type f -executable -name ".*" 2>/dev/null | while read -r ef; do
-            log "ALERT: File hidden executable ditemukan: $ef"
-            pkill -9 -f "$ef" 2>/dev/null || true
-            chmod 000 "$ef" 2>/dev/null || true
-            mv "$ef" "${QUARANTINE_DIR}/$(date '+%Y%m%d_%H%M%S')_$(basename "$ef")" 2>/dev/null || true
-        done
-    fi
+    # 1f. Hentikan proses mencurigakan & fileless miner (memfd / fake kworker)
+    ps -eo pid,vsz,rss,cmd --no-headers | while read -r pid vsz rss cmd; do
+        # Skip diri sendiri & proses grep
+        [ "$pid" = "$$" ] && continue
+        case "$cmd" in
+            *bae-security-guard*|*grep*|*ps\ -eo*) continue ;;
+        esac
+
+        local is_bad=0
+        if echo "$cmd" | grep -qE '(/tmp/\.|/dev/shm/|\.local/lib/\.config|\.2f3a9c1e|xmrig|kdevtmpfsi|kinsing|kraken-autoload|hook\.study-lab\.im|/usr/sbin/terminate|accounts-socket|base64 -d>/tmp/)'; then
+            is_bad=1
+        fi
+        # Deteksi thread [kworker] palsu (kernel thread asli selalu VSZ=0 dan RSS=0)
+        if [[ "$cmd" == \[kworker* ]] && { [ "${vsz:-0}" -gt 0 ] || [ "${rss:-0}" -gt 0 ]; }; then
+            is_bad=1
+        fi
+        # Deteksi fileless binary memfd mencurigakan
+        local exe_link
+        exe_link=$(readlink "/proc/${pid}/exe" 2>/dev/null || true)
+        if [[ "$exe_link" == /memfd:kworkerd* ]] || [[ "$exe_link" == /memfd:*deleted* && "$cmd" == redis-se* ]]; then
+            is_bad=1
+        fi
+
+        if [ "$is_bad" -eq 1 ]; then
+            log "ALERT: Menghentikan proses mencurigakan PID=$pid VSZ=$vsz RSS=$rss CMD=$cmd"
+            kill -9 "$pid" 2>/dev/null || true
+        fi
+    done
+
+    # 1g. Cek hidden executable di ~/.local/lib & ~/.cache
+    for scan_dir in "${TARGET_HOME}/.local/lib" "${TARGET_HOME}/.cache" "/dev/shm"; do
+        if [ -d "$scan_dir" ]; then
+            find "$scan_dir" -maxdepth 2 -type f -executable -name ".*" 2>/dev/null | while read -r ef; do
+                quarantine_path "$ef"
+            done
+        fi
+    done
 }
 
 fix_media_permissions() {
-    log "=== [2] Perbaikan Permission Folder Media (Cegah 403 Nginx) ==="
+    [ "$MODE" = "--install" ] && log "=== [2] Perbaikan Permission Folder Media (Cegah 403 Nginx) ==="
     if [ -d "$MEDIA_DIR" ]; then
-        # Pastikan Nginx (www-data) boleh melintasi parent directory
         chmod o+x "$TARGET_HOME" "$PROJECT_DIR" "${PROJECT_DIR}/barakah_app" "${PROJECT_DIR}/barakah_app/backend" 2>/dev/null || true
         find "$MEDIA_DIR" -type d ! -perm 755 -exec chmod 755 {} + 2>/dev/null || true
         find "$MEDIA_DIR" -type f ! -perm 644 -exec chmod 644 {} + 2>/dev/null || true
-        log "OK: Permission media/ dipastikan 755 (dir) / 644 (file)."
-    else
-        log "INFO: Folder media tidak ditemukan di $MEDIA_DIR (dilewati)."
+        [ "$MODE" = "--install" ] && log "OK: Permission media/ dipastikan 755 (dir) / 644 (file)."
     fi
 }
 
@@ -118,7 +191,6 @@ setup_firewall_and_fail2ban() {
     apt-get update -y
     apt-get install -y ufw fail2ban unattended-upgrades
 
-    # UFW Firewall: Tutup semua port masuk kecuali yang diperlukan
     ufw default deny incoming
     ufw default allow outgoing
     ufw allow 22/tcp comment 'SSH'
@@ -129,7 +201,6 @@ setup_firewall_and_fail2ban() {
     ufw --force enable
     log "OK: UFW Firewall aktif (22, 80, 443, 1935/tcp, 8189/udp)."
 
-    # Fail2Ban: Blokir otomatis IP brute-force SSH & scanner Nginx
     cat > /etc/fail2ban/jail.d/bae-security.local <<'EOF'
 [DEFAULT]
 bantime  = 1d
@@ -152,7 +223,6 @@ EOF
     systemctl restart fail2ban
     log "OK: Fail2Ban aktif & memantau SSH (3x gagal -> ban 24 jam)."
 
-    # Aktifkan security patch otomatis
     systemctl enable unattended-upgrades 2>/dev/null || true
     systemctl start unattended-upgrades 2>/dev/null || true
     log "OK: Unattended Upgrades diaktifkan."
@@ -187,32 +257,26 @@ EOF
 }
 
 install_watchdog_cron() {
-    log "=== [4] Memasang Watchdog Otomatis (Setiap 15 Menit) ==="
+    log "=== [4] Memasang Watchdog Otomatis (Setiap 5 Menit) ==="
     cp "$0" "$SCRIPT_INSTALL_PATH"
     chmod 700 "$SCRIPT_INSTALL_PATH"
 
     cat > /etc/cron.d/bae-security-guard <<EOF
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
-*/15 * * * * root $SCRIPT_INSTALL_PATH --check >> $LOG_FILE 2>&1
+*/5 * * * * root $SCRIPT_INSTALL_PATH --check >> $LOG_FILE 2>&1
 EOF
     chmod 644 /etc/cron.d/bae-security-guard
-    log "OK: Cron watchdog aktif di /etc/cron.d/bae-security-guard (jalan otomatis tiap 15 menit)."
+    log "OK: Cron watchdog v2 aktif di /etc/cron.d/bae-security-guard (jalan otomatis tiap 5 menit)."
 }
 
 print_audit_summary() {
     echo ""
     echo "=============================================================="
-    echo " AUDIT SINGKAT VPS (Periksa jika ada yang asing!)"
+    echo " AUDIT SINGKAT VPS (v2)"
     echo "=============================================================="
     echo "--- Crontab user ${TARGET_USER} ---"
     crontab -u "$TARGET_USER" -l 2>/dev/null || echo "(kosong)"
-    echo ""
-    echo "--- SSH authorized_keys user ${TARGET_USER} ---"
-    cat "${TARGET_HOME}/.ssh/authorized_keys" 2>/dev/null || echo "(tidak ada)"
-    echo ""
-    echo "--- 5 Login SSH Terakhir ---"
-    last -a | head -n 6
     echo ""
     echo "--- Top 5 Proses CPU ---"
     ps aux --sort=-%cpu | head -n 6
