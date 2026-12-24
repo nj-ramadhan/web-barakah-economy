@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { formatCurrency } from '../../utils/formatters';
-import { checkDynaQRISStatus, verifyDynaQRISPayment } from '../../services/paymentApi';
+import { checkDynaQRISStatus } from '../../services/paymentApi';
 
 const DynaQRISModal = ({
     isOpen,

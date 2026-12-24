@@ -419,7 +419,7 @@ class CheckDynaQRISStatusView(APIView):
             if d_order:
                 status_result = {
                     'status': d_order.payment_status,
-                    'verified': d_order.payment_status == 'completed',
+                    'verified': (d_order.payment_status or '').lower() in ['completed', 'verified', 'paid'],
                     'order_number': d_order.order_number
                 }
         elif transaction_type in ['ecourse', 'course']:
@@ -501,14 +501,33 @@ class CheckDynaQRISStatusView(APIView):
 
     def post(self, request):
         """
-        Verify completion of DynaQRIS payment.
-        Only mutates payment status if 'action' == 'verify' or 'simulate' == True.
-        Otherwise delegates to get(request) to safely check current status.
+        Safely check DynaQRIS payment status from DB.
+        Manual force-verification ('action' == 'verify' or 'simulate' == True) is STRICTLY
+        restricted to authenticated Admin/Staff accounts. Regular users must wait for
+        the Barakah Android Notification Listener webhook to confirm incoming payment.
         """
-        is_simulate = request.data.get('simulate') is True or request.data.get('action') == 'verify'
-        
-        if not is_simulate:
+        is_force_verify = request.data.get('simulate') is True or request.data.get('action') == 'verify'
+
+        if not is_force_verify:
             return self.get(request)
+
+        # Strictly block non-admin / unauthenticated manual verification bypass
+        user = getattr(request, 'user', None)
+        is_admin = bool(
+            user
+            and user.is_authenticated
+            and (user.is_staff or user.is_superuser or getattr(user, 'role', '') == 'admin')
+        )
+        if not is_admin:
+            logger.warning(f"Blocked unauthorized manual verify attempt on CheckDynaQRISStatusView: user={user}, data={request.data}")
+            return Response(
+                {
+                    'success': False,
+                    'verified': False,
+                    'error': 'Verifikasi pembayaran hanya dapat dilakukan otomatis oleh Barakah Listener atau oleh Admin.'
+                },
+                status=status.HTTP_403_FORBIDDEN
+            )
 
         transaction_type, reference_id = self._extract_params(request)
 
@@ -552,8 +571,14 @@ class CheckDynaQRISStatusView(APIView):
             from digital_products.models import DigitalOrder
             d_order = DigitalOrder.objects.filter(id=reference_id).first() or DigitalOrder.objects.filter(order_number=reference_id).first()
             if d_order:
-                d_order.payment_status = 'completed'
+                d_order.payment_status = 'verified'
+                d_order.ocr_verified = True
                 d_order.save()
+                try:
+                    from digital_products.views import DigitalOrderViewSet
+                    DigitalOrderViewSet()._send_digital_product_email(d_order)
+                except Exception as e:
+                    logger.error(f"Failed to send digital product email for order {d_order.id}: {e}")
                 return Response({'success': True, 'message': 'Pembayaran Produk Digital berhasil diverifikasi!'})
         elif transaction_type in ['ecourse', 'course']:
             from courses.models import CourseEnrollment
@@ -1205,11 +1230,12 @@ class AndroidNotificationWebhookView(APIView):
                 amount=amt
             ).order_by('-id').first()
             if d_order:
-                d_order.payment_status = 'completed'
+                d_order.payment_status = 'verified'
+                d_order.ocr_verified = True
                 d_order.save()
                 try:
-                    from digital_products.views import DigitalProductViewSet
-                    DigitalProductViewSet()._send_digital_product_email(d_order)
+                    from digital_products.views import DigitalOrderViewSet
+                    DigitalOrderViewSet()._send_digital_product_email(d_order)
                 except Exception as e:
                     logger.error(f"Failed to send digital product email for order {d_order.id}: {e}")
                 return Response({

@@ -6,7 +6,7 @@ import { uploadPaymentProof, getDigitalOrderStatus } from '../services/digitalPr
 import Tesseract from 'tesseract.js';
 import { formatCurrency } from '../utils/formatters';
 import DynaQRISModal from '../components/common/DynaQRISModal';
-import { getPublicPaymentConfig, generateDynaQRIS, verifyDynaQRISPayment } from '../services/paymentApi';
+import { getPublicPaymentConfig, generateDynaQRIS, checkDynaQRISStatus } from '../services/paymentApi';
 import '../styles/Body.css';
 
 const DigitalProductPaymentPage = () => {
@@ -19,6 +19,7 @@ const DigitalProductPaymentPage = () => {
     const [fetchError, setFetchError] = useState(false);
     const [order, setOrder] = useState(null);
     const [success, setSuccess] = useState(false);
+    const [pendingVerification, setPendingVerification] = useState(false);
     const [ocrError, setOcrError] = useState('');
     const [ocrLoading, setOcrLoading] = useState(false);
 
@@ -46,7 +47,10 @@ const DigitalProductPaymentPage = () => {
                 if (orderRes?.data) {
                     setOrder(orderRes.data);
                     setPaymentConfig(configRes);
-                    if (configRes?.active_mode === 'dynaqris' && orderRes.data?.amount) {
+                    const pStatus = (orderRes.data.payment_status || '').toLowerCase();
+                    if (['verified', 'completed', 'paid'].includes(pStatus)) {
+                        setSuccess(true);
+                    } else if (configRes?.active_mode === 'dynaqris' && orderRes.data?.amount) {
                         handleGenerateDynaQRIS(orderRes.data.amount);
                     }
                 } else {
@@ -88,13 +92,19 @@ const DigitalProductPaymentPage = () => {
     };
 
     const handleDynaSuccess = async (res) => {
-        setShowDynaModal(false);
         try {
-            await verifyDynaQRISPayment('digital', orderNumber);
-            setSuccess(true);
+            const checkRes = (res && res.verified === true)
+                ? res
+                : await checkDynaQRISStatus('digital', orderNumber);
+            if (checkRes && checkRes.verified === true) {
+                setShowDynaModal(false);
+                setSuccess(true);
+            } else {
+                alert('Pembayaran belum terdeteksi oleh Barakah Listener. Mohon tunggu notifikasi masuk atau cek kembali beberapa saat lagi.');
+            }
         } catch (err) {
             console.error(err);
-            setSuccess(true);
+            alert('Gagal memverifikasi status pembayaran. Silakan coba cek kembali.');
         }
     };
 
@@ -258,6 +268,7 @@ const DigitalProductPaymentPage = () => {
                 console.error("Gagal mengirim WA:", waErr);
             }
 
+            setPendingVerification(true);
             setSuccess(true);
         } catch (err) {
             console.error(err);
@@ -273,12 +284,18 @@ const DigitalProductPaymentPage = () => {
             <div className="body">
                 <Header />
                 <div className="px-4 py-12 text-center">
-                    <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <span className="material-icons text-green-600 text-4xl">check_circle</span>
+                    <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4 ${pendingVerification ? 'bg-amber-100' : 'bg-green-100'}`}>
+                        <span className={`material-icons text-4xl ${pendingVerification ? 'text-amber-600' : 'text-green-600'}`}>
+                            {pendingVerification ? 'hourglass_top' : 'check_circle'}
+                        </span>
                     </div>
-                    <h1 className="text-xl font-bold text-gray-900 mb-2">Pembayaran Berhasil!</h1>
+                    <h1 className="text-xl font-bold text-gray-900 mb-2">
+                        {pendingVerification ? 'Menunggu Verifikasi Pembayaran' : 'Pembayaran Berhasil!'}
+                    </h1>
                     <p className="text-gray-500 text-sm mb-6">
-                        Bukti pembayaran telah diverifikasi. Link produk digital telah dikirim ke email Anda.
+                        {pendingVerification
+                            ? 'Bukti transfer Anda telah diterima dan sedang menunggu verifikasi otomatis dari Barakah Listener atau Admin. Link produk digital akan dikirim ke email Anda setelah terverifikasi.'
+                            : 'Pembayaran telah diverifikasi. Link produk digital telah dikirim ke email Anda.'}
                     </p>
                     <p className="text-xs text-gray-400 mb-6">Order: {orderNumber}</p>
                     <button

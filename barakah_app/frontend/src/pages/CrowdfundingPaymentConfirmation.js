@@ -4,7 +4,7 @@ import axios from 'axios';
 import Header from '../components/layout/Header';
 import NavigationButton from '../components/layout/Navigation';
 import DynaQRISModal from '../components/common/DynaQRISModal';
-import { getPublicPaymentConfig, generateDynaQRIS, checkDynaQRISStatus, verifyDynaQRISPayment } from '../services/paymentApi';
+import { getPublicPaymentConfig, generateDynaQRIS, checkDynaQRISStatus } from '../services/paymentApi';
 import '../styles/Body.css';
 
 const getCsrfToken = () => {
@@ -204,13 +204,7 @@ const CrowdfundingPaymentConfirmation = () => {
         setStatusText('Pembayaran Berhasil Diverifikasi!');
         setIsSuccess(true);
       } else {
-        const verifyRes = await verifyDynaQRISPayment('charity', refId);
-        if (verifyRes && verifyRes.success) {
-          setStatusText('Pembayaran Berhasil Diverifikasi!');
-          setIsSuccess(true);
-        } else {
-          setStatusText('Pembayaran belum terdeteksi. Mohon pastikan Anda sudah scan & bayar via QRIS.');
-        }
+        setStatusText('Pembayaran belum terdeteksi oleh Barakah Listener. Mohon pastikan Anda sudah mentransfer sesuai nominal QRIS dan tunggu beberapa saat.');
       }
     } catch (err) {
       console.error(err);

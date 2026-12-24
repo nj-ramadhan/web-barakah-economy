@@ -488,19 +488,15 @@ class DigitalOrderViewSet(viewsets.ModelViewSet):
             return Response({'error': 'No proof file provided'}, status=status.HTTP_400_BAD_REQUEST)
 
         order.payment_proof = proof_file
+        if order.digital_product and order.digital_product.user:
+            order.product_owner = order.digital_product.user
+        # Keep pending until verified by Barakah Listener or Admin
+        order.payment_status = 'pending'
+        order.ocr_verified = False
         order.save()
-
-        # Set product owner
-        order.product_owner = order.digital_product.user
-        order.payment_status = 'verified'
-        order.ocr_verified = True
-        order.save()
-
-        # Send digital product link via email
-        self._send_digital_product_email(order)
 
         return Response({
-            'message': 'Bukti pembayaran berhasil diupload dan diverifikasi',
+            'message': 'Bukti pembayaran berhasil diupload dan sedang menunggu verifikasi sistem/admin.',
             'order': DigitalOrderSerializer(order).data
         })
 

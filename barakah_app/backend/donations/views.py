@@ -157,7 +157,7 @@ class UpdateDonationView(APIView):
             donation.source_bank = source_bank
             donation.source_account = source_account
             donation.transfer_date = transfer_date
-            donation.payment_status = 'verified'
+            # Do NOT auto-verify; wait for Barakah Listener webhook or Admin verification
 
             if proof_file:
                 donation.proof_file = proof_file
@@ -166,7 +166,7 @@ class UpdateDonationView(APIView):
 
             donation.save()
 
-            if donation.donation_type == 'waqaf':
+            if donation.donation_type == 'waqaf' and donation.payment_status == 'verified':
                 process_waqaf_completion(donation)
 
             return Response({

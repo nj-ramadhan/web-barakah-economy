@@ -795,13 +795,25 @@ class CourseEnrollmentViewSet(viewsets.ModelViewSet):
             return Response({'detail': 'Bukti transfer wajib diunggah.'}, status=status.HTTP_400_BAD_REQUEST)
 
         enrollment.proof_file = proof_file
-        enrollment.payment_status = 'verified'
+        # Keep pending until verified by Barakah Listener or Admin
+        enrollment.payment_status = 'pending'
         enrollment.save()
 
-        return Response({'message': 'Bukti pembayaran berhasil diunggah.'}, status=status.HTTP_200_OK)
+        return Response({'message': 'Bukti pembayaran berhasil diunggah dan sedang menunggu verifikasi.'}, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['post'])
     def confirm_payment(self, request, pk=None):
+        user = request.user
+        is_admin = bool(
+            user
+            and user.is_authenticated
+            and (user.is_staff or user.is_superuser or getattr(user, 'role', '') == 'admin')
+        )
+        if not is_admin:
+            return Response(
+                {'error': 'Hanya Admin yang dapat mengonfirmasi pembayaran secara manual.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
         enrollment = self.get_object()
         enrollment.payment_status = 'paid'
         enrollment.save()
