@@ -174,6 +174,65 @@ cleanup_known_malware() {
             done
         fi
     done
+
+    # 1h. Deteksi & hapus permanen container backdoor (system-health-monitor / bind mount /:/host)
+    if command -v docker >/dev/null 2>&1; then
+        if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx 'system-health-monitor'; then
+            log "ALERT: Ditemukan container backdoor system-health-monitor — menghapus permanen..."
+            docker rm -f system-health-monitor >/dev/null 2>&1 || true
+            log "MITIGATED: Container system-health-monitor berhasil dihapus."
+        fi
+        docker ps -a --format '{{.ID}} {{.Names}}' 2>/dev/null | while read -r cid cname; do
+            [ -z "$cid" ] && continue
+            local mounts
+            mounts=$(docker inspect "$cid" --format '{{range .Mounts}}{{.Source}}:{{.Destination}} {{end}}' 2>/dev/null || true)
+            if echo "$mounts" | grep -q '/:/host'; then
+                log "ALERT: Container mencurigakan mount /:/host ditemukan: $cname ($cid) — menghapus..."
+                docker rm -f "$cid" >/dev/null 2>&1 || true
+                log "MITIGATED: Container $cname berhasil dihapus."
+            fi
+        done
+    fi
+}
+
+self_heal_services() {
+    [ "$MODE" = "--install" ] && log "=== [2b] Self-Healing Docker, Nginx & PM2 ==="
+
+    # Pastikan Docker & Nginx selalu aktif
+    for svc in docker nginx; do
+        if ! systemctl is-active --quiet "$svc" 2>/dev/null; then
+            log "HEAL: Service $svc mati — mencoba restart..."
+            systemctl restart "$svc" 2>/dev/null || true
+        fi
+    done
+
+    # Auto-restart container Docker yang exited atau unhealthy
+    if command -v docker >/dev/null 2>&1; then
+        docker ps -a --filter "status=exited" --format '{{.Names}}' 2>/dev/null | while read -r cname; do
+            case "$cname" in
+                ""|system-health-monitor) continue ;;
+            esac
+            log "HEAL: Container exited terdeteksi ($cname) — menyalakan ulang..."
+            docker start "$cname" >/dev/null 2>&1 || true
+        done
+        docker ps --filter "health=unhealthy" --format '{{.Names}}' 2>/dev/null | while read -r cname; do
+            case "$cname" in
+                ""|system-health-monitor) continue ;;
+            esac
+            log "HEAL: Container unhealthy terdeteksi ($cname) — restart..."
+            docker restart "$cname" >/dev/null 2>&1 || true
+        done
+    fi
+
+    # Auto-resurrect PM2 jika tidak ada proses online
+    if command -v pm2 >/dev/null 2>&1 && [ -f "${TARGET_HOME}/.pm2/dump.pm2" ]; then
+        local pm2_online
+        pm2_online=$(su - "$TARGET_USER" -c "pm2 jlist 2>/dev/null" | grep -c '"status":"online"' 2>/dev/null || echo "0")
+        if [ "${pm2_online:-0}" -eq 0 ]; then
+            log "HEAL: Tidak ada proses PM2 online untuk $TARGET_USER — menjalankan pm2 resurrect..."
+            su - "$TARGET_USER" -c "pm2 resurrect" >/dev/null 2>&1 || true
+        fi
+    fi
 }
 
 fix_media_permissions() {
@@ -297,13 +356,19 @@ case "$MODE" in
     --install)
         cleanup_known_malware
         fix_media_permissions
-        setup_firewall_and_fail2ban
+        self_heal_services
+        if ! dpkg -s iptables-persistent >/dev/null 2>&1; then
+            setup_firewall_and_fail2ban
+        else
+            log "INFO: iptables-persistent terdeteksi — melewati instalasi ulang UFW agar aturan DOCKER-USER tidak hilang."
+        fi
         install_watchdog_cron
         print_audit_summary
         ;;
     --check)
         cleanup_known_malware
         fix_media_permissions
+        self_heal_services
         ;;
     --harden-ssh)
         harden_ssh_if_requested
